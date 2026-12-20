@@ -1,9 +1,28 @@
-import { describe, expect, it } from "bun:test"
+import "reflect-metadata"
+
+import { beforeAll, describe, expect, it, spyOn } from "bun:test"
+import { registerConfirmTools } from "@/confirm/tools"
+import * as services from "@/evm/services/index"
+import { createPendingIntent } from "@/utils/pendingTransferStore"
+import { Client } from "@modelcontextprotocol/sdk/client/index.js"
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 
 import { getClientWithConfirmFlow, parseText } from "./util"
 
-describe("Confirm transfer flow (preview then confirm)", async () => {
-  const client = await getClientWithConfirmFlow()
+const responseText = (
+  result: Awaited<ReturnType<Client["callTool"]>>
+): string => {
+  const first = Array.isArray(result.content) ? result.content[0] : undefined
+  if (first?.type !== "text") throw new Error("Expected a text response")
+  return first.text
+}
+
+describe("Confirm transfer flow (preview then confirm)", () => {
+  let client: Client
+  beforeAll(async () => {
+    client = await getClientWithConfirmFlow()
+  })
   const privateKey = process.env.PRIVATE_KEY as string
   const network = "bsc-testnet"
   const toAddress = "0x0000000000000000000000000000000000000001"
@@ -20,7 +39,7 @@ describe("Confirm transfer flow (preview then confirm)", async () => {
         skipConfirmation: false
       }
     })
-    const text = res.content?.[0]?.text
+    const text = responseText(res)
     const obj = parseText<{
       preview?: { toAddress: string; amount: string; network: string }
       confirmToken?: string
@@ -45,7 +64,7 @@ describe("Confirm transfer flow (preview then confirm)", async () => {
         skipConfirmation: false
       }
     })
-    const previewText = previewRes.content?.[0]?.text
+    const previewText = responseText(previewRes)
     const previewObj = parseText<{ confirmToken?: string }>(previewText)
     const token = previewObj.confirmToken
     expect(token).toBeDefined()
@@ -57,7 +76,7 @@ describe("Confirm transfer flow (preview then confirm)", async () => {
         privateKey
       }
     })
-    const confirmText = confirmRes.content?.[0]?.text
+    const confirmText = responseText(confirmRes)
     const confirmObj = parseText<{
       success?: boolean
       txHash?: string
@@ -76,8 +95,64 @@ describe("Confirm transfer flow (preview then confirm)", async () => {
         privateKey
       }
     })
-    const text = res.content?.[0]?.text ?? ""
+    const text = responseText(res)
     expect(text.toLowerCase()).toContain("error")
     expect(text.toLowerCase()).toContain("invalid")
   })
+})
+
+it("confirm_transfer rejects a consumed token after a lost response", async () => {
+  const server = new McpServer({ name: "confirm-test", version: "1" })
+  const client = new Client({ name: "confirm-client", version: "1" })
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair()
+  const send = spyOn(services, "transferETH").mockResolvedValue("0x1234")
+  const preview = () =>
+    createPendingIntent({
+      type: "transfer_native_token",
+      params: {
+        toAddress: "0x0000000000000000000000000000000000000001",
+        amount: "0.0001"
+      },
+      network: "bsc-testnet"
+    }).token
+  const confirm = async (confirmToken: string) => {
+    const result = await client.callTool({
+      name: "confirm_transfer",
+      arguments: { confirmToken, privateKey: "mock" }
+    })
+    return responseText(result)
+  }
+
+  try {
+    registerConfirmTools(server)
+    await server.connect(serverTransport)
+    await client.connect(clientTransport)
+
+    const token = preview()
+    // Drop the successful reply before the caller can record the hash.
+    const lostReply = confirm(token).then((text) => {
+      expect(JSON.parse(text)).toMatchObject({
+        success: true,
+        txHash: "0x1234"
+      })
+      throw new Error("Response lost")
+    })
+    await expect(lostReply).rejects.toThrow("Response lost")
+    expect(send).toHaveBeenCalledTimes(1)
+
+    expect(await confirm(token)).toContain(
+      "Invalid or expired confirmation token"
+    )
+    expect(send).toHaveBeenCalledTimes(1)
+
+    const freshToken = preview()
+    expect(freshToken).not.toBe(token)
+    expect(JSON.parse(await confirm(freshToken)).success).toBe(true)
+    expect(send).toHaveBeenCalledTimes(2)
+  } finally {
+    send.mockRestore()
+    await client.close()
+    await server.close()
+  }
 })
