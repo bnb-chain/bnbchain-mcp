@@ -65,10 +65,7 @@ export function registerDappbayTools(server: McpServer) {
           await call("resolve_dapp", "/agent/resolve", { url })
         )
       } catch (error) {
-        return {
-          ...mcpToolRes.error(error, "resolving dApp website"),
-          isError: true
-        }
+        return mcpToolRes.error(error, "resolving dApp website")
       }
     }
   )
@@ -94,10 +91,7 @@ export function registerDappbayTools(server: McpServer) {
           )
         )
       } catch (error) {
-        return {
-          ...mcpToolRes.error(error, "fetching DappBay dApp"),
-          isError: true
-        }
+        return mcpToolRes.error(error, "fetching DappBay dApp")
       }
     }
   )
@@ -135,10 +129,7 @@ export function registerDappbayTools(server: McpServer) {
           })
         )
       } catch (error) {
-        return {
-          ...mcpToolRes.error(error, "searching DappBay dApps"),
-          isError: true
-        }
+        return mcpToolRes.error(error, "searching DappBay dApps")
       }
     }
   )
@@ -168,10 +159,7 @@ export function registerDappbayTools(server: McpServer) {
           })
         )
       } catch (error) {
-        return {
-          ...mcpToolRes.error(error, "ranking DappBay dApps"),
-          isError: true
-        }
+        return mcpToolRes.error(error, "ranking DappBay dApps")
       }
     }
   )

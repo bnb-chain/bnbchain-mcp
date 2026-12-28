@@ -6,6 +6,7 @@ import { z } from "zod"
 import * as services from "@/gnfd/services"
 import { mcpToolRes } from "@/utils/helper"
 import { bucketNameParam, networkParam, privateKeyParam } from "./common"
+import { gnfdToolResult } from "./result"
 
 export function registerStorageTools(server: McpServer) {
   // Create bucket
@@ -23,7 +24,7 @@ export function registerStorageTools(server: McpServer) {
           privateKey: privateKey as Hex,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "creating bucket")
       }
@@ -61,7 +62,7 @@ export function registerStorageTools(server: McpServer) {
           filePath: absoluteFilePath,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "creating file")
       }
@@ -89,7 +90,7 @@ export function registerStorageTools(server: McpServer) {
           folderName,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "creating folder")
       }
@@ -129,7 +130,7 @@ export function registerStorageTools(server: McpServer) {
           limit,
           offset
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "listing buckets")
       }
@@ -165,7 +166,7 @@ export function registerStorageTools(server: McpServer) {
           limit,
           offset
         )
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "listing objects")
       }
@@ -189,7 +190,7 @@ export function registerStorageTools(server: McpServer) {
           bucketName,
           objectName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "deleting object")
       }
@@ -211,7 +212,7 @@ export function registerStorageTools(server: McpServer) {
           privateKey: privateKey as Hex,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "deleting bucket")
       }
@@ -229,7 +230,7 @@ export function registerStorageTools(server: McpServer) {
     async ({ network, bucketName }) => {
       try {
         const result = await services.getBucketInfo(network, bucketName)
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting bucket info")
       }
@@ -252,7 +253,7 @@ export function registerStorageTools(server: McpServer) {
           bucketName,
           privateKey as Hex
         )
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting bucket full info")
       }
@@ -274,7 +275,7 @@ export function registerStorageTools(server: McpServer) {
           bucketName,
           objectName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting object info")
       }
@@ -303,7 +304,7 @@ export function registerStorageTools(server: McpServer) {
           targetPath,
           privateKey: privateKey as Hex
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "downloading object")
       }
