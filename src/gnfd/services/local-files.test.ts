@@ -85,6 +85,67 @@ describe("local file policy", () => {
     expect(() => prepareDownload("../in", "file")).toThrow(/outside/)
   })
 
+  it("denies common credential filenames, including mixed case and backup suffixes", () => {
+    for (const name of [
+      ".env",
+      ".ENV.local",
+      ".env.example",
+      "id_rsa",
+      "id_ed25519.bak",
+      "server.KEY",
+      "signing.pem.old",
+      "client.p12",
+      "vault.kdbx",
+      ".secret",
+      "secrets.yaml",
+      "credentials.json",
+      "service-account.json",
+      ".npmrc",
+      ".netrc",
+      ".git-credentials",
+      "wallet.dat",
+      "UTC--test",
+      "private_key.txt",
+      "seed-phrase.txt",
+      "mnemonic.txt"
+    ]) {
+      writeFileSync(join(uploads, name), "fixture")
+      expect(() => readUpload(name)).toThrow(/Sensitive files/)
+    }
+  })
+
+  it("checks nested credential directories and rejects sensitive names before probing the file", () => {
+    for (const folder of [
+      ".ssh",
+      ".AWS",
+      ".kube",
+      ".docker",
+      ".git",
+      "keystore"
+    ]) {
+      const file = join(uploads, "nested", folder, "config")
+      expect(() => readUpload(file)).toThrow(/Sensitive files/)
+    }
+    expect(() => readUpload("nested/.env.production")).toThrow(
+      /Sensitive files/
+    )
+  })
+
+  it("allows similar benign names and applies the denylist only to uploads", () => {
+    for (const name of [
+      "environment.json",
+      "monkey.txt",
+      "secretary.csv",
+      ".gitignore",
+      "wallet-guide.md"
+    ]) {
+      writeFileSync(join(uploads, name), "fixture")
+      expect(readUpload(name).name).toBe(name)
+    }
+    const file = prepareDownload(".", "sample.pem")(Buffer.from("fixture"))
+    expect(readFileSync(file, "utf8")).toBe("fixture")
+  })
+
   it("rejects directories, empty files and oversized sparse files before buffering", () => {
     expect(() => readUpload(".")).toThrow(/regular file/)
     const file = join(uploads, "sample")

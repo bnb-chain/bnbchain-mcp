@@ -302,7 +302,7 @@ Use separate, non-overlapping directories on a local filesystem. Neither root ma
 
 The server resolves relative paths from the corresponding root. Update any paths that previously relied on the server's working directory. Absolute paths must stay inside the configured root. The server rejects symbolic links within the root.
 
-- `gnfd_create_file` accepts a `filePath` pointing to a non-empty regular file up to 1 GiB with no additional hard links.
+- `gnfd_create_file` accepts a `filePath` pointing to a non-empty regular file up to 1 GiB with no additional hard links. A case-insensitive [upload denylist](src/gnfd/services/local-files.ts) blocks common credential names such as `.env` and its variants (including `.env.example`), `id_ed25519`, `*.key`, `*.pem`, `credentials.json`, and `wallet.dat`. It also blocks files in credential directories such as `.ssh`, `.aws`, `.kube`, and `keystore`. This check uses names only. It cannot detect secrets in renamed files or inspect archive contents.
 - `gnfd_download_object` requires an existing directory for `targetPath` and never overwrites a file. It uses only the final filename of a remote object key and rejects unsafe names. For example, `reports/june.csv` becomes `june.csv` in the specified directory. Omitting `targetPath` saves it as `tmp-june.csv` in the download root.
 
 ### DappBay tools

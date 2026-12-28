@@ -144,6 +144,18 @@ describe("Greenfield local file access", () => {
     remote.expectNoCalls()
   })
 
+  it("rejects sensitive uploads without disclosing the local path", async () => {
+    const name = ".env.production"
+    const filePath = join(uploads, name)
+    writeFileSync(filePath, bytes)
+    const upload = await createFile("testnet", { ...params, filePath })
+    expect(upload.status).toBe("error")
+    const response = JSON.stringify(upload)
+    expect(response).not.toContain(name)
+    expect(response).not.toContain(uploads)
+    remote.expectNoCalls()
+  })
+
   it("preserves binary data and root-relative paths through MCP", async () => {
     mkdirSync(join(uploads, "in"))
     mkdirSync(join(downloads, "out"))

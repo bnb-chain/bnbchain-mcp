@@ -40,7 +40,7 @@ export function registerStorageTools(server: McpServer) {
         .string()
         .min(1)
         .describe(
-          "Existing regular file under GNFD_UPLOAD_ROOT. Relative paths start there. Requires a configured upload directory."
+          "Existing regular file under GNFD_UPLOAD_ROOT. Relative paths start there. Common credential filenames and directories are blocked."
         ),
       bucketName: bucketNameParam
     },

@@ -16,6 +16,51 @@ type Root = "GNFD_UPLOAD_ROOT" | "GNFD_DOWNLOAD_ROOT"
 // Filesystem exceptions include server paths. Only expose policy errors to MCP.
 class FilePolicyError extends Error {}
 
+// Credential directories can contain secrets under arbitrary filenames.
+const sensitiveDirectories = new Set([
+  ".ssh",
+  ".gnupg",
+  ".aws",
+  ".azure",
+  ".kube",
+  ".docker",
+  ".git",
+  ".ethereum",
+  ".bitcoin",
+  ".secrets",
+  "gcloud",
+  "keystore",
+  "secrets"
+])
+
+// Match complete names or extensions so backup copies are covered without
+// blocking unrelated files like "monkey.txt" or "environment.json".
+const sensitiveFilenames = [
+  /(?:^|\.)(?:env|envrc|secret|secrets|pem|key|p8|p12|pfx|ppk|jks|keystore|kdbx?)(?:\.|$)/,
+  /^\.(?:netrc|npmrc|pypirc|yarnrc|git-credentials|htpasswd|pgpass|my\.cnf|bash_history|zsh_history)(?:\.|$)/,
+  /(?:^|[._-])id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?(?:\.|$)/,
+  /^\.?(?:credentials|application_default_credentials|kubeconfig|passwd|shadow|passwords?|tokens?)(?:\.|$)/,
+  /^(?:client[-_]?secret|service[-_]?account)(?:[._-]|$)/,
+  /(?:^|[._-])(?:private[-_]?keys?|api[-_]?keys?|mnemonic|seed(?:[-_]?phrase)?|wallet)(?:\.|$)/,
+  /^utc--/
+]
+
+function checkUploadName(source: string) {
+  const parts = source.split(path.sep).map((part) =>
+    part
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[. ~]+$/, "")
+  )
+  const name = parts.pop() ?? ""
+  if (
+    parts.some((part) => sensitiveDirectories.has(part)) ||
+    sensitiveFilenames.some((pattern) => pattern.test(name))
+  ) {
+    throw new FilePolicyError("Sensitive files cannot be uploaded")
+  }
+}
+
 function localOperation<T>(operation: () => T): T {
   try {
     return operation()
@@ -72,9 +117,11 @@ function resolveExisting(key: Root, input: string) {
     throw new FilePolicyError("Path outside the configured directory")
   }
 
+  const relative = path.relative(root, requested)
+  if (key === "GNFD_UPLOAD_ROOT") checkUploadName(path.join(real, relative))
+
   // Reject links in every user-selected component, including links back into the root.
   let current = real
-  const relative = path.relative(root, requested)
   if (relative) {
     for (const part of relative.split(path.sep)) {
       current = path.join(current, part)
