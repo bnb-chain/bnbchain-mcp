@@ -29,9 +29,17 @@ The project is organized into several core modules:
 
 ## Important Notes
 
-**We do not recommend deploying this MCP Server on the public internet.** (1) The SSE endpoint has **no authentication**—anyone who can reach it can use the server. (2) There is **no centralized service** that custodies private keys or funds; keys and signing are the responsibility of the client. If you still need to deploy it publicly, add an **authentication layer** in front (e.g. API keys, JWT, or a reverse proxy with auth), or deploy a **keyless version** that only exposes read-only or non-sensitive tools.
+**Keep the MCP server on a trusted network.** Local stdio clients have access to the full tool set. SSE defaults to read-only access on `127.0.0.1`. See [SSE access](#sse-access) before upgrading a network or Docker deployment.
 
 **Credentials:** Prefer setting `PRIVATE_KEY` in the MCP server environment. Do not pass the private key in tool parameters when avoidable, as it may be stored in conversation history, client logs, or request logs and lead to exposure.
+
+### SSE access
+
+Start the server with `npx -y @bnb-chain/mcp@latest --sse`. The default endpoint is `http://127.0.0.1:3001/sse`. Local clients can query public data without a token. Balance and account queries require an explicit address. The read-only server omits the wallet, signing, confirmation and local file tools even when `PRIVATE_KEY` is set.
+
+- Set `BNBCHAIN_MCP_SSE_TOKEN` to a random secret (for example, generate one with `openssl rand -hex 32`). When configured, clients must send `Authorization: Bearer <token>` on both `GET /sse` and `POST /messages`. Keep the token out of URLs and logs. Cross-origin browser requests are rejected.
+- Binding to a non-loopback `HOST` requires a token. Use a private network and terminate TLS in front of the server for remote access. In Docker, set `HOST=0.0.0.0` inside the container, pass the token through the environment and publish the port only where needed, for example `-p 127.0.0.1:3001:3000`.
+- Set `BNBCHAIN_MCP_SSE_ALLOW_SIGNING=true` only for a trusted client. This requires a token even on loopback and enables the full tool set. **Anyone with that token can use the server wallet, skip previews, and invoke Greenfield file operations.** The token grants the same permissions to all connected clients. Prefer stdio for local signing.
 
 ## Transfer and payment confirmation
 
@@ -76,18 +84,13 @@ Default mode
 - **PRIVATE_KEY**: Optional. Prefer setting here instead of passing in tool parameters.
 - **BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION**: Optional. Set to `"true"` to make all transfer/payment tools execute immediately (no preview step). Default `"false"` uses the preview-then-confirm flow.
 
-SSE mode
+SSE mode with a separately running local server
 
 ```json
 {
   "mcpServers": {
     "bnbchain-mcp": {
-      "command": "npx",
-      "args": ["-y", "@bnb-chain/mcp@latest", "--sse"],
-      "env": {
-        "PRIVATE_KEY": "your_private_key_here. (optional)",
-        "BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION": "false"
-      }
+      "url": "http://127.0.0.1:3001/sse"
     }
   }
 }
@@ -186,10 +189,7 @@ Configure the local server in your MCP clients using this template:
 {
   "mcpServers": {
     "bnbchain-mcp": {
-      "url": "http://localhost:3001/sse",
-      "env": {
-        "PRIVATE_KEY": "your_private_key_here"
-      }
+      "url": "http://127.0.0.1:3001/sse"
     }
   }
 }

@@ -76,6 +76,10 @@ export function registerAgentsTools(server: McpServer) {
     }
   )
 
+  registerAgentsReadTools(server)
+}
+
+export function registerAgentsReadTools(server: McpServer) {
   server.tool(
     "get_erc8004_agent",
     "Get agent info from the ERC-8004 Identity Registry: owner address and tokenURI (metadata URI).",

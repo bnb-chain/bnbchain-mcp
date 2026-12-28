@@ -1,6 +1,4 @@
 #!/usr/bin/env node
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp"
-
 import { startSSEServer } from "./server/sse"
 import { startStdioServer } from "./server/stdio"
 import logger from "./utils/logger"
@@ -9,12 +7,7 @@ const args = process.argv.slice(2)
 const sseMode = args.includes("--sse") || args.includes("-s")
 
 async function main() {
-  let server: McpServer | undefined
-  if (sseMode) {
-    server = await startSSEServer()
-  } else {
-    server = await startStdioServer()
-  }
+  const server = sseMode ? await startSSEServer() : await startStdioServer()
 
   if (!server) {
     logger.error("Failed to start server")
@@ -30,4 +23,10 @@ async function main() {
   process.on("SIGTERM", handleShutdown)
 }
 
-main()
+main().catch((error) => {
+  logger.error(
+    "Failed to start server",
+    error instanceof Error ? error.message : String(error)
+  )
+  process.exit(1)
+})
