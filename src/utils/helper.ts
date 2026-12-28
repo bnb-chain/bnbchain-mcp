@@ -13,21 +13,21 @@ const bigIntReplacer = (_key: string, value: unknown) => {
   return value
 }
 
-/**
- * Safely stringify any JSON value, including those with BigInt
- * @param value The value to stringify
- * @param space Number of spaces to use for indentation (optional)
- * @returns A JSON string representation of the value
- */
-export const safeStringify = (value: unknown, space?: number): string => {
+const serializationErrorText = JSON.stringify({
+  error: "Unable to stringify value"
+})
+
+// Keep failure distinct from valid JSON that happens to contain the same message.
+function tryStringify(value: unknown, space?: number): string | undefined {
   try {
     return JSON.stringify(value, bigIntReplacer, space)
-  } catch (error) {
-    // If there's still an error, return a fallback string
-    console.error("Error in safeStringify:", error)
-    return JSON.stringify({ error: "Unable to stringify value" })
+  } catch {
+    return undefined
   }
 }
+
+export const safeStringify = (value: unknown, space?: number): string =>
+  tryStringify(value, space) ?? serializationErrorText
 
 /**
  * Safely parse a JSON string
@@ -47,6 +47,7 @@ export const mcpToolRes = {
   // Unified error handling
   error: (error: unknown, operation: string) => {
     return {
+      isError: true,
       content: [
         {
           type: "text" as const,
@@ -57,11 +58,13 @@ export const mcpToolRes = {
   },
   // Unified response formatting
   success: (data: unknown) => {
+    const text = tryStringify(data, 2)
     return {
+      ...(text === undefined ? { isError: true } : {}),
       content: [
         {
           type: "text" as const,
-          text: safeStringify(data, 2)
+          text: text ?? serializationErrorText
         }
       ]
     }

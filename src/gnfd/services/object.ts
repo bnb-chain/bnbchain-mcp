@@ -1,12 +1,4 @@
 import {
-  existsSync,
-  fstatSync,
-  readFileSync,
-  statSync,
-  writeFileSync
-} from "node:fs"
-import path from "node:path"
-import {
   Long,
   RedundancyType,
   VisibilityType,
@@ -21,28 +13,13 @@ import { getAccount } from "./account"
 import { createBucket } from "./bucket"
 import { getClient } from "./client"
 import { executeTransaction } from "./common"
+import { prepareDownload, readUpload } from "./local-files"
 import { selectSp } from "./sp"
 
 // Define file response type
 interface FileData {
   bucketName: string
   objectName: string
-}
-
-/**
- * Create a file object
- */
-const createFileObject = (filePath: string) => {
-  const stats = statSync(filePath)
-  const fileSize = stats.size
-  const fileType = getMimeType(filePath) || "unknown"
-
-  return {
-    name: path.basename(filePath),
-    type: fileType,
-    size: fileSize,
-    content: readFileSync(filePath)
-  }
 }
 
 /**
@@ -61,20 +38,18 @@ export const createFile = async (
   }
 ): Promise<ApiResponse<FileData>> => {
   try {
-    // Ensure the file exists
-    const objectName = path.basename(filePath)
-    const fileObj = createFileObject(filePath)
-    if (fileObj.size > 1024 * 1024 * 1024) {
-      return response.fail("File size must be less than 1GB")
+    const { name: objectName, content } = readUpload(filePath)
+    const fileObj = {
+      name: objectName,
+      type: getMimeType(objectName) || "unknown",
+      size: content.byteLength,
+      content
     }
-
     const rs = new NodeAdapterReedSolomon()
+    // The encoder slices its input for each worker. Buffer.slice would share
+    // the whole file's backing store with every segment.
     const expectCheckSums = await rs.encodeInSubWorker(
-      Uint8Array.from(fileObj.content)
-    )
-
-    Logger.debug(
-      `File info: ${filePath}, size: ${fileObj.size} bytes, type: ${fileObj.type}, expectCheckSums: ${expectCheckSums}`
+      new Uint8Array(content.buffer, content.byteOffset, content.byteLength)
     )
 
     // Get or create bucket
@@ -101,7 +76,7 @@ export const createFile = async (
       objectName: objectName,
       creator: account.address,
       visibility: VisibilityType.VISIBILITY_TYPE_PRIVATE,
-      contentType: fileObj.type as string,
+      contentType: fileObj.type,
       redundancyType: RedundancyType.REDUNDANCY_EC_TYPE,
       payloadSize: Long.fromInt(fileObj.content.byteLength),
       expectChecksums: expectCheckSums.map((x) => bytesFromBase64(x))
@@ -411,17 +386,7 @@ export const downloadObject = async (
   }
 ): Promise<ApiResponse<{ file: string }>> => {
   try {
-    let filePath = ""
-    if (!targetPath || !existsSync(targetPath)) {
-      Logger.debug(
-        `Target path ${targetPath} does not exist, using current directory`
-      )
-      // add tmp prefix to avoid file name conflict
-      filePath = path.join(process.cwd(), `tmp-${objectName}`)
-    } else {
-      filePath = path.join(targetPath, objectName)
-    }
-
+    const save = prepareDownload(targetPath, objectName)
     const client = getClient(network)
     const res = await client.object.getObject(
       {
@@ -442,9 +407,7 @@ export const downloadObject = async (
       return response.fail("Object is not a file")
     }
     const buffer = await file.arrayBuffer()
-    writeFileSync(filePath, Buffer.from(buffer))
-
-    return response.success({ file: filePath })
+    return response.success({ file: save(Buffer.from(buffer)) })
   } catch (error) {
     Logger.error(`Download object operation failed: ${error}`)
     return response.fail(`Download object operation failed: ${error}`)

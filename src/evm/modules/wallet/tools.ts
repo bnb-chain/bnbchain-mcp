@@ -1,6 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { Hex } from "viem"
-import { z } from "zod"
 
 import * as services from "@/evm/services/index.js"
 import { mcpToolRes } from "@/utils/helper"
@@ -10,6 +9,7 @@ import {
   skipConfirmationParam
 } from "@/utils/transferConfirmation.js"
 import {
+  addressOrEnsParam,
   positiveAmountParam,
   privateKeyParam,
   requiredNetworkParam
@@ -47,11 +47,9 @@ export function registerWalletTools(server: McpServer) {
     "Transfer native tokens (BNB, ETH, MATIC, etc.) to an address. By default returns a preview and confirmToken—call confirm_transfer with the token to execute. Set skipConfirmation=true or BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true to execute immediately.",
     {
       privateKey: privateKeyParam,
-      toAddress: z
-        .string()
-        .describe(
-          "The recipient address or ENS name (e.g., '0x1234...' or 'vitalik.eth')"
-        ),
+      toAddress: addressOrEnsParam.describe(
+        "The recipient's EVM address or ENS name (e.g., 'alice.eth')"
+      ),
       amount: positiveAmountParam.describe(
         "Amount to send in BNB (or the native token of the network), e.g. '0.1'"
       ),
@@ -99,16 +97,12 @@ export function registerWalletTools(server: McpServer) {
     "Approve another address (e.g. a DeFi protocol or exchange) to spend your ERC20 tokens. Use the exact amount needed. WARNING: Large or unlimited approvals increase risk. By default returns a preview—call confirm_transfer to execute. Set skipConfirmation=true or BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true to execute immediately.",
     {
       privateKey: privateKeyParam,
-      tokenAddress: z
-        .string()
-        .describe(
-          "The contract address of the ERC20 token to approve for spending (e.g., '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' for USDC on Ethereum)"
-        ),
-      spenderAddress: z
-        .string()
-        .describe(
-          "The contract address being approved to spend your tokens (e.g., a DEX or lending protocol)"
-        ),
+      tokenAddress: addressOrEnsParam.describe(
+        "The contract address or ENS name of the ERC20 token to approve for spending (e.g., '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' for USDC on Ethereum)"
+      ),
+      spenderAddress: addressOrEnsParam.describe(
+        "The address or ENS name approved to spend your tokens (e.g., a DEX or lending protocol)"
+      ),
       amount: positiveAmountParam.describe(
         "Exact amount of tokens to approve, in token units (e.g. '100'). Use only the amount needed; avoid very large values."
       ),
@@ -168,16 +162,12 @@ export function registerWalletTools(server: McpServer) {
     "Transfer ERC20 tokens to an address. By default returns a preview and confirmToken—call confirm_transfer to execute. Set skipConfirmation=true or BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true to execute immediately.",
     {
       privateKey: privateKeyParam,
-      tokenAddress: z
-        .string()
-        .describe(
-          "The contract address or ENS name of the ERC20 token to transfer (e.g., '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' for USDC or 'uniswap.eth')"
-        ),
-      toAddress: z
-        .string()
-        .describe(
-          "The recipient address or ENS name that will receive the tokens (e.g., '0x1234...' or 'vitalik.eth')"
-        ),
+      tokenAddress: addressOrEnsParam.describe(
+        "The contract address or ENS name of the ERC20 token to transfer (e.g., '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48' for USDC or 'uniswap.eth')"
+      ),
+      toAddress: addressOrEnsParam.describe(
+        "The recipient's EVM address or ENS name (e.g., 'alice.eth')"
+      ),
       amount: positiveAmountParam.describe(
         "Amount of tokens to send (e.g. '100'). Adjusted for the token's decimals."
       ),

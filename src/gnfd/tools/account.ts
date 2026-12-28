@@ -3,28 +3,33 @@ import type { Hex } from "viem"
 import { z } from "zod"
 
 import * as services from "@/gnfd/services"
-import { getAddressFromPrivateKey } from "@/gnfd/services"
 import { mcpToolRes } from "@/utils/helper"
 import { networkParam, privateKeyParam } from "./common"
 
-export function registerAccountTools(server: McpServer) {
+// Keep the wallet schema out of keyless queries, including its environment fallback.
+export function accountParams(useWallet: boolean) {
+  const address = z.string().describe("The account address to query")
+  const wallet = useWallet
+    ? { privateKey: privateKeyParam.transform((key) => key as Hex) }
+    : {}
+  return {
+    address: useWallet ? address.optional() : address.trim().min(1),
+    ...wallet
+  }
+}
+
+export function registerAccountReadTools(server: McpServer, useWallet = false) {
   // Get account balance
   server.tool(
     "gnfd_get_account_balance",
     "Get the balance for an account",
     {
       network: networkParam,
-      address: z
-        .string()
-        .optional()
-        .describe("The address of the account to get balance for"),
-      privateKey: privateKeyParam
+      ...accountParams(useWallet)
     },
-    async ({ network, address, privateKey }) => {
+    async ({ network, ...owner }) => {
       try {
-        const balance = await services.getAccountBalance(network, {
-          address: address || getAddressFromPrivateKey(privateKey as Hex)
-        })
+        const balance = await services.getAccountBalance(network, owner)
         return mcpToolRes.success(balance)
       } catch (error) {
         return mcpToolRes.error(error, "fetching account balance")

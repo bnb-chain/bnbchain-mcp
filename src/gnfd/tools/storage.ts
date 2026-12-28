@@ -1,11 +1,12 @@
-import path from "node:path"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { Hex } from "viem"
 import { z } from "zod"
 
 import * as services from "@/gnfd/services"
 import { mcpToolRes } from "@/utils/helper"
+import { accountParams } from "./account"
 import { bucketNameParam, networkParam, privateKeyParam } from "./common"
+import { gnfdToolResult } from "./result"
 
 export function registerStorageTools(server: McpServer) {
   // Create bucket
@@ -23,7 +24,7 @@ export function registerStorageTools(server: McpServer) {
           privateKey: privateKey as Hex,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "creating bucket")
       }
@@ -39,8 +40,9 @@ export function registerStorageTools(server: McpServer) {
       privateKey: privateKeyParam,
       filePath: z
         .string()
+        .min(1)
         .describe(
-          "Absolute path to the file to upload. The file must exist on the machine."
+          "Existing regular file under GNFD_UPLOAD_ROOT. Relative paths start there. Common credential filenames and directories are blocked."
         ),
       bucketName: bucketNameParam
     },
@@ -51,17 +53,12 @@ export function registerStorageTools(server: McpServer) {
       bucketName = "created-by-bnbchain-mcp"
     }) => {
       try {
-        // Ensure absolute path is used
-        const absoluteFilePath = path.isAbsolute(filePath)
-          ? filePath
-          : path.resolve(process.cwd(), filePath)
-
         const result = await services.createFile(network, {
           privateKey: privateKey as Hex,
-          filePath: absoluteFilePath,
+          filePath,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "creating file")
       }
@@ -89,24 +86,25 @@ export function registerStorageTools(server: McpServer) {
           folderName,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "creating folder")
       }
     }
   )
 
+  registerStorageReadTools(server, true)
+  registerSignedStorageTools(server)
+}
+
+export function registerStorageReadTools(server: McpServer, useWallet = false) {
   // List buckets
   server.tool(
     "gnfd_list_buckets",
     "List buckets owned by the account with pagination. Returns totalCount and hasMore for paging.",
     {
       network: networkParam,
-      address: z
-        .string()
-        .optional()
-        .describe("The address of the account to list buckets for"),
-      privateKey: privateKeyParam,
+      ...accountParams(useWallet),
       limit: z
         .number()
         .min(1)
@@ -121,15 +119,10 @@ export function registerStorageTools(server: McpServer) {
         .default(0)
         .describe("Number of buckets to skip for pagination")
     },
-    async ({ network, address, privateKey, limit, offset }) => {
+    async ({ network, ...options }) => {
       try {
-        const result = await services.listBuckets(network, {
-          privateKey: privateKey as Hex,
-          address: address as string,
-          limit,
-          offset
-        })
-        return mcpToolRes.success(result)
+        const result = await services.listBuckets(network, options)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "listing buckets")
       }
@@ -165,13 +158,55 @@ export function registerStorageTools(server: McpServer) {
           limit,
           offset
         )
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "listing objects")
       }
     }
   )
 
+  // Get bucket info
+  server.tool(
+    "gnfd_get_bucket_info",
+    "Get detailed information about a bucket",
+    {
+      network: networkParam,
+      bucketName: bucketNameParam
+    },
+    async ({ network, bucketName }) => {
+      try {
+        const result = await services.getBucketInfo(network, bucketName)
+        return gnfdToolResult(result)
+      } catch (error) {
+        return mcpToolRes.error(error, "getting bucket info")
+      }
+    }
+  )
+
+  // Get object info
+  server.tool(
+    "gnfd_get_object_info",
+    "Get detailed information about an object in a bucket",
+    {
+      network: networkParam,
+      bucketName: bucketNameParam,
+      objectName: z.string().describe("The name of the object to get info for")
+    },
+    async ({ network, bucketName, objectName }) => {
+      try {
+        const result = await services.getObjectInfo(network, {
+          bucketName,
+          objectName
+        })
+        return gnfdToolResult(result)
+      } catch (error) {
+        return mcpToolRes.error(error, "getting object info")
+      }
+    }
+  )
+}
+
+function registerSignedStorageTools(server: McpServer) {
   // Delete object
   server.tool(
     "gnfd_delete_object",
@@ -189,7 +224,7 @@ export function registerStorageTools(server: McpServer) {
           bucketName,
           objectName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "deleting object")
       }
@@ -211,27 +246,9 @@ export function registerStorageTools(server: McpServer) {
           privateKey: privateKey as Hex,
           bucketName
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "deleting bucket")
-      }
-    }
-  )
-
-  // Get bucket info
-  server.tool(
-    "gnfd_get_bucket_info",
-    "Get detailed information about a bucket",
-    {
-      network: networkParam,
-      bucketName: bucketNameParam
-    },
-    async ({ network, bucketName }) => {
-      try {
-        const result = await services.getBucketInfo(network, bucketName)
-        return mcpToolRes.success(result)
-      } catch (error) {
-        return mcpToolRes.error(error, "getting bucket info")
       }
     }
   )
@@ -252,31 +269,9 @@ export function registerStorageTools(server: McpServer) {
           bucketName,
           privateKey as Hex
         )
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting bucket full info")
-      }
-    }
-  )
-
-  // Get object info
-  server.tool(
-    "gnfd_get_object_info",
-    "Get detailed information about an object in a bucket",
-    {
-      network: networkParam,
-      bucketName: bucketNameParam,
-      objectName: z.string().describe("The name of the object to get info for")
-    },
-    async ({ network, bucketName, objectName }) => {
-      try {
-        const result = await services.getObjectInfo(network, {
-          bucketName,
-          objectName
-        })
-        return mcpToolRes.success(result)
-      } catch (error) {
-        return mcpToolRes.error(error, "getting object info")
       }
     }
   )
@@ -291,8 +286,11 @@ export function registerStorageTools(server: McpServer) {
       objectName: z.string().describe("The name of the object to download"),
       targetPath: z
         .string()
+        .min(1)
         .optional()
-        .describe("The path to save the downloaded object"),
+        .describe(
+          "Existing directory under GNFD_DOWNLOAD_ROOT. Omit to use that root with a tmp- filename prefix. Existing files are never replaced."
+        ),
       privateKey: privateKeyParam
     },
     async ({ network, bucketName, objectName, targetPath, privateKey }) => {
@@ -303,7 +301,7 @@ export function registerStorageTools(server: McpServer) {
           targetPath,
           privateKey: privateKey as Hex
         })
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "downloading object")
       }

@@ -11,7 +11,7 @@ import {
   requiredNetworkParam
 } from "../common/types"
 
-export function registerTokenTools(server: McpServer) {
+export function registerTokenReadTools(server: McpServer, useWallet = false) {
   // Get ERC20 token info
   server.tool(
     "get_erc20_token_info",
@@ -34,17 +34,17 @@ export function registerTokenTools(server: McpServer) {
     }
   )
 
-  // Get native token balance
+  // Read-only clients supply an address and cannot fall back to the wallet.
+  const addressParam = z.string().describe("The address to check balance for")
+  const explicitAddress = addressParam.trim().min(1)
+  const walletParams = useWallet ? { privateKey: privateKeyParam } : {}
   server.tool(
     "get_native_balance",
     "Get native token balance for an address",
     {
       network: defaultNetworkParam,
-      address: z
-        .string()
-        .optional()
-        .describe("The address to check balance for"),
-      privateKey: privateKeyParam
+      address: useWallet ? addressParam.optional() : explicitAddress,
+      ...walletParams
     },
     async ({ network, address, privateKey }) => {
       try {
@@ -66,9 +66,9 @@ export function registerTokenTools(server: McpServer) {
     "Get ERC20 token balance for an address",
     {
       tokenAddress: z.string().describe("The ERC20 token contract address"),
-      address: z.string().describe("The address to check balance for"),
+      address: useWallet ? addressParam : explicitAddress,
       network: defaultNetworkParam,
-      privateKey: privateKeyParam
+      ...walletParams
     },
     async ({ network, tokenAddress, address, privateKey }) => {
       try {
@@ -84,7 +84,10 @@ export function registerTokenTools(server: McpServer) {
       }
     }
   )
+}
 
+export function registerTokenTools(server: McpServer) {
+  registerTokenReadTools(server, true)
   // Create ERC20 token
   server.tool(
     "create_erc20_token",
