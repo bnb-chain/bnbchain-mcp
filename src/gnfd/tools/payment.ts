@@ -11,6 +11,7 @@ import {
 } from "@/utils/transferConfirmation.js"
 import { accountParams } from "./account"
 import { networkParam, positiveAmountParam, privateKeyParam } from "./common"
+import { gnfdToolResult } from "./result"
 
 export function registerPaymentReadTools(server: McpServer, useWallet = false) {
   // get payment account
@@ -47,7 +48,7 @@ export function registerPaymentReadTools(server: McpServer, useWallet = false) {
           network,
           paymentAddress
         )
-        return mcpToolRes.success(result)
+        return gnfdToolResult(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting payment account info")
       }
@@ -75,7 +76,7 @@ export function registerPaymentTools(server: McpServer) {
             net,
             privateKey as Hex
           )
-          return mcpToolRes.success(result)
+          return gnfdToolResult(result)
         }
         const { token: confirmToken, expiresAt } = createPendingIntent({
           type: "gnfd_create_payment_account",
@@ -115,7 +116,7 @@ export function registerPaymentTools(server: McpServer) {
             amount,
             privateKey: privateKey as Hex
           })
-          return mcpToolRes.success(result)
+          return gnfdToolResult(result)
         }
         const { token: confirmToken, expiresAt } = createPendingIntent({
           type: "gnfd_deposit_to_payment",
@@ -155,7 +156,7 @@ export function registerPaymentTools(server: McpServer) {
             amount,
             privateKey: privateKey as Hex
           })
-          return mcpToolRes.success(result)
+          return gnfdToolResult(result)
         }
         const { token: confirmToken, expiresAt } = createPendingIntent({
           type: "gnfd_withdraw_from_payment",
