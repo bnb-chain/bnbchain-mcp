@@ -1,4 +1,3 @@
-import path from "node:path"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import type { Hex } from "viem"
 import { z } from "zod"
@@ -39,8 +38,9 @@ export function registerStorageTools(server: McpServer) {
       privateKey: privateKeyParam,
       filePath: z
         .string()
+        .min(1)
         .describe(
-          "Absolute path to the file to upload. The file must exist on the machine."
+          "Existing regular file under GNFD_UPLOAD_ROOT. Relative paths start there. Common credential filenames and directories are blocked."
         ),
       bucketName: bucketNameParam
     },
@@ -51,14 +51,9 @@ export function registerStorageTools(server: McpServer) {
       bucketName = "created-by-bnbchain-mcp"
     }) => {
       try {
-        // Ensure absolute path is used
-        const absoluteFilePath = path.isAbsolute(filePath)
-          ? filePath
-          : path.resolve(process.cwd(), filePath)
-
         const result = await services.createFile(network, {
           privateKey: privateKey as Hex,
-          filePath: absoluteFilePath,
+          filePath,
           bucketName
         })
         return mcpToolRes.success(result)
@@ -291,8 +286,11 @@ export function registerStorageTools(server: McpServer) {
       objectName: z.string().describe("The name of the object to download"),
       targetPath: z
         .string()
+        .min(1)
         .optional()
-        .describe("The path to save the downloaded object"),
+        .describe(
+          "Existing directory under GNFD_DOWNLOAD_ROOT. Omit to use that root with a tmp- filename prefix. Existing files are never replaced."
+        ),
       privateKey: privateKeyParam
     },
     async ({ network, bucketName, objectName, targetPath, privateKey }) => {

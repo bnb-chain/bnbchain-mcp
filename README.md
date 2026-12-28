@@ -166,6 +166,7 @@ Edit `.env` file with your configuration:
 - `PRIVATE_KEY`: Your wallet private key (required for transaction operations)
 - `LOG_LEVEL`: Set logging level (DEBUG, INFO, WARN, ERROR)
 - `PORT`: Server port number (default: 3001)
+- Set `GNFD_UPLOAD_ROOT` or `GNFD_DOWNLOAD_ROOT` to enable [Greenfield local file access](#greenfield-local-file-access).
 
 3. Install dependencies and start development server:
 
@@ -275,7 +276,7 @@ Register and resolve AI agents on the [ERC-8004](https://eips.ethereum.org/EIPS/
 | gnfd_delete_bucket            | Delete a bucket                                     |
 | gnfd_get_object_info          | Get detailed information about a specific object    |
 | gnfd_list_objects             | List all objects in a bucket                        |
-| gnfd_upload_object            | Upload an object to a bucket                        |
+| gnfd_create_file              | Upload a local file to a bucket                     |
 | gnfd_download_object          | Download an object from a bucket                    |
 | gnfd_delete_object            | Delete an object from a bucket                      |
 | gnfd_create_folder            | Create a folder in a bucket                         |
@@ -287,6 +288,22 @@ Register and resolve AI agents on the [ERC-8004](https://eips.ethereum.org/EIPS/
 | gnfd_get_payment_account_info | Get detailed information about a payment account    |
 | gnfd_create_payment           | Create a new payment account                        |
 | gnfd_get_payment_balance      | Get payment account balance                         |
+
+#### Greenfield local file access
+
+**Upgrading?** Local uploads and downloads are now disabled by default. To enable either operation, create its directory on the MCP server, set the corresponding environment variable to the absolute directory path, and restart the server.
+
+```dotenv
+GNFD_UPLOAD_ROOT=/srv/greenfield/uploads
+GNFD_DOWNLOAD_ROOT=/srv/greenfield/downloads
+```
+
+Use separate, non-overlapping directories on a local filesystem. Neither root may be a symbolic link, the working directory, or a parent of the working directory. Restrict write access to trusted local users, including for parent directories. Keep credentials outside both roots and place only files intended for sharing in the upload directory.
+
+The server resolves relative paths from the corresponding root. Update any paths that previously relied on the server's working directory. Absolute paths must stay inside the configured root. The server rejects symbolic links within the root.
+
+- `gnfd_create_file` accepts a `filePath` pointing to a non-empty regular file up to 1 GiB with no additional hard links. A case-insensitive [upload denylist](src/gnfd/services/local-files.ts) blocks common credential names such as `.env` and its variants (including `.env.example`), `id_ed25519`, `*.key`, `*.pem`, `credentials.json`, and `wallet.dat`. It also blocks files in credential directories such as `.ssh`, `.aws`, `.kube`, and `keystore`. This check uses names only. It cannot detect secrets in renamed files or inspect archive contents.
+- `gnfd_download_object` requires an existing directory for `targetPath` and never overwrites a file. It uses only the final filename of a remote object key and rejects unsafe names. For example, `reports/june.csv` becomes `june.csv` in the specified directory. Omitting `targetPath` saves it as `tmp-june.csv` in the download root.
 
 ### DappBay tools
 
