@@ -20,12 +20,7 @@ export const networkSchema = z
   )
   .optional()
 
-export const privateKeyParam = z
-  .string()
-  .describe(
-    "Private key in hex format (with or without 0x prefix). Prefer setting PRIVATE_KEY in the MCP server environment; do not pass the private key in tool parameters when avoidable, as it may be stored in conversation or request logs. This value is used only for signing and is not stored by the server."
-  )
-  .default(process.env.PRIVATE_KEY as string)
+export { privateKeyParam } from "@/utils/privateKey.js"
 
 /** Positive decimal string for amounts (e.g. '0.1', '100'). Rejects empty, negative, zero, and non-numeric. */
 export const positiveAmountParam = z

@@ -5,6 +5,7 @@ import { z } from "zod"
 
 import * as services from "@/gnfd/services"
 import { mcpToolRes } from "@/utils/helper"
+import { accountParams } from "./account"
 import { bucketNameParam, networkParam, privateKeyParam } from "./common"
 
 export function registerStorageTools(server: McpServer) {
@@ -96,17 +97,18 @@ export function registerStorageTools(server: McpServer) {
     }
   )
 
+  registerStorageReadTools(server, true)
+  registerSignedStorageTools(server)
+}
+
+export function registerStorageReadTools(server: McpServer, useWallet = false) {
   // List buckets
   server.tool(
     "gnfd_list_buckets",
     "List buckets owned by the account with pagination. Returns totalCount and hasMore for paging.",
     {
       network: networkParam,
-      address: z
-        .string()
-        .optional()
-        .describe("The address of the account to list buckets for"),
-      privateKey: privateKeyParam,
+      ...accountParams(useWallet),
       limit: z
         .number()
         .min(1)
@@ -121,14 +123,9 @@ export function registerStorageTools(server: McpServer) {
         .default(0)
         .describe("Number of buckets to skip for pagination")
     },
-    async ({ network, address, privateKey, limit, offset }) => {
+    async ({ network, ...options }) => {
       try {
-        const result = await services.listBuckets(network, {
-          privateKey: privateKey as Hex,
-          address: address as string,
-          limit,
-          offset
-        })
+        const result = await services.listBuckets(network, options)
         return mcpToolRes.success(result)
       } catch (error) {
         return mcpToolRes.error(error, "listing buckets")
@@ -172,6 +169,48 @@ export function registerStorageTools(server: McpServer) {
     }
   )
 
+  // Get bucket info
+  server.tool(
+    "gnfd_get_bucket_info",
+    "Get detailed information about a bucket",
+    {
+      network: networkParam,
+      bucketName: bucketNameParam
+    },
+    async ({ network, bucketName }) => {
+      try {
+        const result = await services.getBucketInfo(network, bucketName)
+        return mcpToolRes.success(result)
+      } catch (error) {
+        return mcpToolRes.error(error, "getting bucket info")
+      }
+    }
+  )
+
+  // Get object info
+  server.tool(
+    "gnfd_get_object_info",
+    "Get detailed information about an object in a bucket",
+    {
+      network: networkParam,
+      bucketName: bucketNameParam,
+      objectName: z.string().describe("The name of the object to get info for")
+    },
+    async ({ network, bucketName, objectName }) => {
+      try {
+        const result = await services.getObjectInfo(network, {
+          bucketName,
+          objectName
+        })
+        return mcpToolRes.success(result)
+      } catch (error) {
+        return mcpToolRes.error(error, "getting object info")
+      }
+    }
+  )
+}
+
+function registerSignedStorageTools(server: McpServer) {
   // Delete object
   server.tool(
     "gnfd_delete_object",
@@ -218,24 +257,6 @@ export function registerStorageTools(server: McpServer) {
     }
   )
 
-  // Get bucket info
-  server.tool(
-    "gnfd_get_bucket_info",
-    "Get detailed information about a bucket",
-    {
-      network: networkParam,
-      bucketName: bucketNameParam
-    },
-    async ({ network, bucketName }) => {
-      try {
-        const result = await services.getBucketInfo(network, bucketName)
-        return mcpToolRes.success(result)
-      } catch (error) {
-        return mcpToolRes.error(error, "getting bucket info")
-      }
-    }
-  )
-
   // Get bucket full info
   server.tool(
     "gnfd_get_bucket_full_info",
@@ -255,28 +276,6 @@ export function registerStorageTools(server: McpServer) {
         return mcpToolRes.success(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting bucket full info")
-      }
-    }
-  )
-
-  // Get object info
-  server.tool(
-    "gnfd_get_object_info",
-    "Get detailed information about an object in a bucket",
-    {
-      network: networkParam,
-      bucketName: bucketNameParam,
-      objectName: z.string().describe("The name of the object to get info for")
-    },
-    async ({ network, bucketName, objectName }) => {
-      try {
-        const result = await services.getObjectInfo(network, {
-          bucketName,
-          objectName
-        })
-        return mcpToolRes.success(result)
-      } catch (error) {
-        return mcpToolRes.error(error, "getting object info")
       }
     }
   )

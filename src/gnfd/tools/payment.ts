@@ -9,35 +9,54 @@ import {
   isSkipTransferConfirmation,
   skipConfirmationParam
 } from "@/utils/transferConfirmation.js"
+import { accountParams } from "./account"
 import { networkParam, positiveAmountParam, privateKeyParam } from "./common"
 
-export function registerPaymentTools(server: McpServer) {
+export function registerPaymentReadTools(server: McpServer, useWallet = false) {
   // get payment account
   server.tool(
     "gnfd_get_payment_accounts",
     "Get the payment accounts for a given address",
     {
       network: networkParam,
-      address: z
-        .string()
-        .optional()
-        .describe(
-          "The address of the payment account to get. If not provided, will use the private key to get the payment account."
-        ),
-      privateKey: privateKeyParam
+      ...accountParams(useWallet)
     },
-    async ({ network, address, privateKey }) => {
+    async ({ network, ...owner }) => {
       try {
-        const result = await services.getPaymentAccounts(network, {
-          address,
-          privateKey: privateKey as Hex
-        })
+        const result = await services.getPaymentAccounts(network, owner)
         return mcpToolRes.success(result)
       } catch (error) {
         return mcpToolRes.error(error, "getting payment account")
       }
     }
   )
+
+  // Get payment account info
+  server.tool(
+    "gnfd_get_payment_account_info",
+    "Get the info for a payment account",
+    {
+      network: networkParam,
+      paymentAddress: z
+        .string()
+        .describe("The address of the payment account to get info for")
+    },
+    async ({ network, paymentAddress }) => {
+      try {
+        const result = await services.getPaymentAccountInfo(
+          network,
+          paymentAddress
+        )
+        return mcpToolRes.success(result)
+      } catch (error) {
+        return mcpToolRes.error(error, "getting payment account info")
+      }
+    }
+  )
+}
+
+export function registerPaymentTools(server: McpServer) {
+  registerPaymentReadTools(server, true)
 
   // Create payment account
   server.tool(
@@ -179,29 +198,6 @@ export function registerPaymentTools(server: McpServer) {
   //     }
   //   }
   // )
-
-  // Get payment account info
-  server.tool(
-    "gnfd_get_payment_account_info",
-    "Get the info for a payment account",
-    {
-      network: networkParam,
-      paymentAddress: z
-        .string()
-        .describe("The address of the payment account to get info for")
-    },
-    async ({ network, paymentAddress }) => {
-      try {
-        const result = await services.getPaymentAccountInfo(
-          network,
-          paymentAddress
-        )
-        return mcpToolRes.success(result)
-      } catch (error) {
-        return mcpToolRes.error(error, "getting payment account info")
-      }
-    }
-  )
 
   // // Get payment account related buckets
   // server.tool(

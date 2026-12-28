@@ -1,8 +1,6 @@
-import type { Hex } from "viem"
 import { z } from "zod"
 
-// Get default private key from environment variables, use sample key if not set
-export const DEFAULT_PRIVATE_KEY = process.env.PRIVATE_KEY || ""
+export { greenfieldPrivateKeyParam as privateKeyParam } from "@/utils/privateKey.js"
 
 // Common parameters
 export const networkParam = z
@@ -10,14 +8,6 @@ export const networkParam = z
   .optional()
   .default("testnet")
   .describe("Network name (e.g. 'testnet', 'mainnet'). Defaults to testnet.")
-
-export const privateKeyParam = z
-  .string()
-  .optional()
-  .default(DEFAULT_PRIVATE_KEY)
-  .describe(
-    "Private key in hex format. Prefer PRIVATE_KEY in the MCP server environment; do not pass in tool parameters when avoidable, as it may be stored in logs or conversation history."
-  )
 
 export const bucketNameParam = z
   .string()
