@@ -85,7 +85,7 @@ export const networkNameMap: Record<string, number> = {
 // Map chain IDs to RPC URLs
 export const rpcUrlMap: Record<number, string> = {
   // Mainnets
-  1: "https://eth.llamarpc.com",
+  1: DEFAULT_RPC_URL,
   10: "https://mainnet.optimism.io",
   42161: "https://arb1.arbitrum.io/rpc",
   8453: "https://mainnet.base.org",
@@ -104,77 +104,52 @@ export const rpcUrlMap: Record<number, string> = {
   4690: "https://babel-api.testnet.iotex.io"
 }
 
-/**
- * Resolves a chain identifier (number or string) to a chain ID
- * @param chainIdentifier Chain ID (number) or network name (string)
- * @returns The resolved chain ID
- */
-export function resolveChainId(chainIdentifier: number | string): number {
-  if (typeof chainIdentifier === "number") {
-    if (!chainMap[chainIdentifier]) {
-      throw new Error(`Unsupported chain ID: ${chainIdentifier}`)
-    }
+// Match the whole decimal ID or a registered alias. Only offer chains
+// with both a chain definition and an RPC endpoint.
+function lookupNetwork(identifier: number | string) {
+  const key = String(identifier).toLowerCase()
+  let id: number | undefined
+  if (Object.hasOwn(chainMap, key)) id = Number(key)
+  else if (Object.hasOwn(networkNameMap, key)) id = networkNameMap[key]
+  if (id === undefined) return
 
-    return chainIdentifier
-  }
-
-  // Convert to lowercase for case-insensitive matching
-  const networkName = chainIdentifier.toLowerCase()
-
-  // Check if the network name is in our map
-  if (networkName in networkNameMap) {
-    return networkNameMap[networkName] as number
-  }
-
-  // Try parsing as a number
-  const parsedId = Number.parseInt(networkName)
-  if (!Number.isNaN(parsedId) && networkNameMap[parsedId]) {
-    return parsedId
-  }
-
-  throw new Error(
-    `Unsupported network: ${chainIdentifier}, Use get_supported_networks() tool to get a list of supported networks`
-  )
+  const chain = chainMap[id]
+  const rpcUrl = rpcUrlMap[id]
+  if (chain && rpcUrl) return { chain, rpcUrl }
 }
 
-/**
- * Returns the chain configuration for the specified chain ID or network name
- * @param chainIdentifier Chain ID (number) or network name (string)
- * @returns The chain configuration
- * @throws Error if the network is not supported (when string is provided)
- */
+export function isSupportedNetwork(identifier: string): boolean {
+  return lookupNetwork(identifier) !== undefined
+}
+
+function resolveNetwork(identifier: number | string) {
+  const network = lookupNetwork(identifier)
+  if (!network) {
+    const kind =
+      typeof identifier === "number" || /^\d+$/.test(identifier)
+        ? "chain ID"
+        : "network"
+    throw new Error(
+      `Unsupported ${kind}: ${identifier}. Use get_supported_networks() to list supported networks.`
+    )
+  }
+  return network
+}
+
+export function resolveChainId(chainIdentifier: number | string): number {
+  return resolveNetwork(chainIdentifier).chain.id
+}
+
 export function getChain(
   chainIdentifier: number | string = DEFAULT_CHAIN_ID
 ): Chain {
-  if (typeof chainIdentifier === "string") {
-    const networkName = chainIdentifier.toLowerCase()
-    // Try to get from direct network name mapping first
-    if (networkNameMap[networkName]) {
-      return chainMap[networkNameMap[networkName]] || mainnet
-    }
-
-    // If not found, throw an error
-    throw new Error(`Unsupported network: ${chainIdentifier}`)
-  }
-
-  // If it's a number, return the chain from chainMap
-  return chainMap[chainIdentifier] || mainnet
+  return resolveNetwork(chainIdentifier).chain
 }
 
-/**
- * Gets the appropriate RPC URL for the specified chain ID or network name
- * @param chainIdentifier Chain ID (number) or network name (string)
- * @returns The RPC URL for the specified chain
- */
 export function getRpcUrl(
   chainIdentifier: number | string = DEFAULT_CHAIN_ID
 ): string {
-  const chainId =
-    typeof chainIdentifier === "string"
-      ? resolveChainId(chainIdentifier)
-      : chainIdentifier
-
-  return rpcUrlMap[chainId] || DEFAULT_RPC_URL
+  return resolveNetwork(chainIdentifier).rpcUrl
 }
 
 /**
