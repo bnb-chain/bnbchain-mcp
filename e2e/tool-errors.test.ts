@@ -9,6 +9,7 @@ import * as payments from "@/gnfd/services/payment"
 import { registerPaymentTools } from "@/gnfd/tools/payment"
 import { registerStorageTools } from "@/gnfd/tools/storage"
 import { response } from "@/gnfd/util"
+import { mcpToolRes, safeStringify } from "@/utils/helper"
 import { Client } from "@modelcontextprotocol/sdk/client/index.js"
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
@@ -82,6 +83,44 @@ describe("MCP tool execution errors", () => {
       list.mockRestore()
       info.mockRestore()
     }
+  })
+
+  it("flags a circular tool result and preserves the fallback JSON", async () => {
+    const data: Record<string, unknown> = {}
+    data.self = data
+    const info = spyOn(objects, "getObjectInfo").mockResolvedValue(
+      response.success(data)
+    )
+    try {
+      const result = await call("gnfd_get_object_info", {
+        objectName: "sample.txt"
+      })
+      const fallback = '{"error":"Unable to stringify value"}'
+      expect(result.isError).toBe(true)
+      expect(result.content).toEqual([{ type: "text", text: fallback }])
+      expect(safeStringify(data)).toBe(fallback)
+    } finally {
+      info.mockRestore()
+    }
+  })
+
+  it("flags results that produce no JSON text", () => {
+    expect(mcpToolRes.success(undefined)).toEqual({
+      isError: true,
+      content: [{ type: "text", text: '{"error":"Unable to stringify value"}' }]
+    })
+  })
+
+  it("preserves BigInt and error-like data in successful results", () => {
+    const data = {
+      amount: 9007199254740993n,
+      error: "Unable to stringify value"
+    }
+    const expected = { ...data, amount: "9007199254740993" }
+    expect(mcpToolRes.success(data)).toEqual({
+      content: [{ type: "text", text: JSON.stringify(expected, null, 2) }]
+    })
+    expect(safeStringify(data)).toBe(JSON.stringify(expected))
   })
 
   it("does not mistake object metadata for a tool failure", async () => {
