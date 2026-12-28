@@ -9,7 +9,12 @@ import {
   isSkipTransferConfirmation,
   skipConfirmationParam
 } from "@/utils/transferConfirmation.js"
-import { defaultNetworkParam, requiredNetworkParam } from "../common/types"
+import {
+  addressOrEnsParam,
+  defaultNetworkParam,
+  isAddressOrEns,
+  requiredNetworkParam
+} from "../common/types"
 
 export function registerNftTools(server: McpServer) {
   // Get NFT (ERC721) information
@@ -87,15 +92,16 @@ export function registerNftTools(server: McpServer) {
         .default(process.env.PRIVATE_KEY as string),
       tokenAddress: z
         .string()
+        .refine(isAddressOrEns, "Expected an NFT contract address or ENS name.")
         .describe(
-          "The contract address of the NFT collection (e.g., '0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D' for Bored Ape Yacht Club)"
+          "The contract address or ENS name of the NFT collection (e.g., '0xBC4CA0EdA7647A8aB7C2061c2E118A18a936f13D' for Bored Ape Yacht Club)"
         ),
       tokenId: z
         .string()
         .describe("The ID of the specific NFT to transfer (e.g., '1234')"),
-      toAddress: z
-        .string()
-        .describe("The recipient address that will receive the NFT"),
+      toAddress: addressOrEnsParam.describe(
+        "The recipient's EVM address or ENS name"
+      ),
       network: requiredNetworkParam,
       skipConfirmation: skipConfirmationParam
     },
@@ -110,8 +116,8 @@ export function registerNftTools(server: McpServer) {
       try {
         if (skipConfirmation || isSkipTransferConfirmation()) {
           const result = await services.transferERC721(
-            tokenAddress as Address,
-            toAddress as Address,
+            tokenAddress,
+            toAddress,
             BigInt(tokenId),
             privateKey,
             network
@@ -158,8 +164,9 @@ export function registerNftTools(server: McpServer) {
         .default(process.env.PRIVATE_KEY as string),
       tokenAddress: z
         .string()
+        .refine(isAddressOrEns, "Expected an NFT contract address or ENS name.")
         .describe(
-          "The contract address of the ERC1155 token collection (e.g., '0x76BE3b62873462d2142405439777e971754E8E77')"
+          "The contract address or ENS name of the ERC1155 token collection (e.g., '0x76BE3b62873462d2142405439777e971754E8E77')"
         ),
       tokenId: z
         .string()
@@ -169,9 +176,9 @@ export function registerNftTools(server: McpServer) {
         .describe(
           "The quantity of tokens to send (e.g., '1' for a single NFT or '10' for 10 fungible tokens)"
         ),
-      toAddress: z
-        .string()
-        .describe("The recipient wallet address that will receive the tokens"),
+      toAddress: addressOrEnsParam.describe(
+        "The recipient's EVM address or ENS name"
+      ),
       network: requiredNetworkParam,
       skipConfirmation: skipConfirmationParam
     },
@@ -187,8 +194,8 @@ export function registerNftTools(server: McpServer) {
       try {
         if (skipConfirmation || isSkipTransferConfirmation()) {
           const result = await services.transferERC1155(
-            tokenAddress as Address,
-            toAddress as Address,
+            tokenAddress,
+            toAddress,
             BigInt(tokenId),
             amount,
             privateKey,

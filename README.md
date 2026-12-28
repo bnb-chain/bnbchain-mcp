@@ -326,6 +326,10 @@ Set `DAPPBAY_API_BASE` to point the tools at another DappBay API (defaults to `h
 
 Supports BSC, opBNB, Greenfield, Ethereum, and other major EVM-compatible networks. For more details, see [`src/evm/chains.ts`](src/evm/chains.ts).
 
+For EVM tools, pass `network` as a supported name or a decimal chain ID string. For example, `"bsc"` and `"56"` both select BSC, while `"bsc-testnet"` and `"97"` select its testnet. An unsupported value returns an error. Write operations require an explicit network.
+
+Transfers and approvals accept lowercase or EIP-55 checksummed addresses and ENS names. The server checks the format before creating a preview or executing a write. It resolves ENS names at execution time on the selected network. For `write_contract`, provide a literal contract address.
+
 **ERC-8004 agent registration** is available on chains where the official registry is deployed: BSC (56), BSC Testnet (97), Ethereum (1), Sepolia (11155111), Base (8453), Base Sepolia (84532), Polygon (137), Polygon Amoy (80002), Arbitrum (42161), Arbitrum Sepolia (421614). Private key is used only to sign the registration or update transaction and is not stored or logged.
 
 ## Publishing
