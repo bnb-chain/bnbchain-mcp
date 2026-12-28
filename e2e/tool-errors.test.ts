@@ -3,6 +3,7 @@ import "reflect-metadata"
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { registerConfirmTools } from "@/confirm/tools"
 import { registerWalletTools } from "@/evm/modules/wallet/tools"
+import * as buckets from "@/gnfd/services/bucket"
 import * as objects from "@/gnfd/services/object"
 import * as payments from "@/gnfd/services/payment"
 import { registerPaymentTools } from "@/gnfd/tools/payment"
@@ -56,6 +57,30 @@ describe("MCP tool execution errors", () => {
     } finally {
       upload.mockRestore()
       download.mockRestore()
+    }
+  })
+
+  it("flags failures from Greenfield read tools", async () => {
+    const failure = { status: "error", message: "Query failed" } as const
+    const list = spyOn(buckets, "listBuckets").mockResolvedValue(failure)
+    const info = spyOn(payments, "getPaymentAccountInfo").mockResolvedValue(
+      failure
+    )
+    try {
+      const address = "0x0000000000000000000000000000000000000001"
+      const results = [
+        await call("gnfd_list_buckets", { address }),
+        await call("gnfd_get_payment_account_info", { paymentAddress: address })
+      ]
+      for (const result of results) {
+        expect(result.isError).toBe(true)
+        expect(result.content).toEqual([
+          { type: "text", text: JSON.stringify(failure, null, 2) }
+        ])
+      }
+    } finally {
+      list.mockRestore()
+      info.mockRestore()
     }
   })
 

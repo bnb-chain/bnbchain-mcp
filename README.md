@@ -29,9 +29,17 @@ The project is organized into several core modules:
 
 ## Important Notes
 
-**We do not recommend deploying this MCP Server on the public internet.** (1) The SSE endpoint has **no authentication**—anyone who can reach it can use the server. (2) There is **no centralized service** that custodies private keys or funds; keys and signing are the responsibility of the client. If you still need to deploy it publicly, add an **authentication layer** in front (e.g. API keys, JWT, or a reverse proxy with auth), or deploy a **keyless version** that only exposes read-only or non-sensitive tools.
+**Keep the MCP server on a trusted network.** Local stdio clients have access to the full tool set. SSE defaults to read-only access on `127.0.0.1`. See [SSE access](#sse-access) before upgrading a network or Docker deployment.
 
 **Credentials:** Prefer setting `PRIVATE_KEY` in the MCP server environment. Do not pass the private key in tool parameters when avoidable, as it may be stored in conversation history, client logs, or request logs and lead to exposure.
+
+### SSE access
+
+Start the server with `npx -y @bnb-chain/mcp@latest --sse`. The default endpoint is `http://127.0.0.1:3001/sse`. Local clients can query public data without a token. Balance and account queries require an explicit address. The read-only server omits the wallet, signing, confirmation and local file tools even when `PRIVATE_KEY` is set.
+
+- Set `BNBCHAIN_MCP_SSE_TOKEN` to a random secret (for example, generate one with `openssl rand -hex 32`). When configured, clients must send `Authorization: Bearer <token>` on both `GET /sse` and `POST /messages`. Keep the token out of URLs and logs. Cross-origin browser requests are rejected.
+- Binding to a non-loopback `HOST` requires a token. Use a private network and terminate TLS in front of the server for remote access. In Docker, set `HOST=0.0.0.0` inside the container, pass the token through the environment and publish the port only where needed, for example `-p 127.0.0.1:3001:3000`.
+- Set `BNBCHAIN_MCP_SSE_ALLOW_SIGNING=true` only for a trusted client. This requires a token even on loopback and enables the full tool set. **Anyone with that token can use the server wallet, skip previews, and invoke Greenfield file operations.** The token grants the same permissions to all connected clients. Prefer stdio for local signing.
 
 ## Transfer and payment confirmation
 
@@ -76,18 +84,13 @@ Default mode
 - **PRIVATE_KEY**: Optional. Prefer setting here instead of passing in tool parameters.
 - **BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION**: Optional. Set to `"true"` to make all transfer/payment tools execute immediately (no preview step). Default `"false"` uses the preview-then-confirm flow.
 
-SSE mode
+SSE mode with a separately running local server
 
 ```json
 {
   "mcpServers": {
     "bnbchain-mcp": {
-      "command": "npx",
-      "args": ["-y", "@bnb-chain/mcp@latest", "--sse"],
-      "env": {
-        "PRIVATE_KEY": "your_private_key_here. (optional)",
-        "BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION": "false"
-      }
+      "url": "http://127.0.0.1:3001/sse"
     }
   }
 }
@@ -166,6 +169,7 @@ Edit `.env` file with your configuration:
 - `PRIVATE_KEY`: Your wallet private key (required for transaction operations)
 - `LOG_LEVEL`: Set logging level (DEBUG, INFO, WARN, ERROR)
 - `PORT`: Server port number (default: 3001)
+- Set `GNFD_UPLOAD_ROOT` or `GNFD_DOWNLOAD_ROOT` to enable [Greenfield local file access](#greenfield-local-file-access).
 
 3. Install dependencies and start development server:
 
@@ -185,10 +189,7 @@ Configure the local server in your MCP clients using this template:
 {
   "mcpServers": {
     "bnbchain-mcp": {
-      "url": "http://localhost:3001/sse",
-      "env": {
-        "PRIVATE_KEY": "your_private_key_here"
-      }
+      "url": "http://127.0.0.1:3001/sse"
     }
   }
 }
@@ -275,7 +276,7 @@ Register and resolve AI agents on the [ERC-8004](https://eips.ethereum.org/EIPS/
 | gnfd_delete_bucket            | Delete a bucket                                     |
 | gnfd_get_object_info          | Get detailed information about a specific object    |
 | gnfd_list_objects             | List all objects in a bucket                        |
-| gnfd_upload_object            | Upload an object to a bucket                        |
+| gnfd_create_file              | Upload a local file to a bucket                     |
 | gnfd_download_object          | Download an object from a bucket                    |
 | gnfd_delete_object            | Delete an object from a bucket                      |
 | gnfd_create_folder            | Create a folder in a bucket                         |
@@ -287,6 +288,22 @@ Register and resolve AI agents on the [ERC-8004](https://eips.ethereum.org/EIPS/
 | gnfd_get_payment_account_info | Get detailed information about a payment account    |
 | gnfd_create_payment           | Create a new payment account                        |
 | gnfd_get_payment_balance      | Get payment account balance                         |
+
+#### Greenfield local file access
+
+**Upgrading?** Local uploads and downloads are now disabled by default. To enable either operation, create its directory on the MCP server, set the corresponding environment variable to the absolute directory path, and restart the server.
+
+```dotenv
+GNFD_UPLOAD_ROOT=/srv/greenfield/uploads
+GNFD_DOWNLOAD_ROOT=/srv/greenfield/downloads
+```
+
+Use separate, non-overlapping directories on a local filesystem. Neither root may be a symbolic link, the working directory, or a parent of the working directory. Restrict write access to trusted local users, including for parent directories. Keep credentials outside both roots and place only files intended for sharing in the upload directory.
+
+The server resolves relative paths from the corresponding root. Update any paths that previously relied on the server's working directory. Absolute paths must stay inside the configured root. The server rejects symbolic links within the root.
+
+- `gnfd_create_file` accepts a `filePath` pointing to a non-empty regular file up to 1 GiB with no additional hard links. A case-insensitive [upload denylist](src/gnfd/services/local-files.ts) blocks common credential names such as `.env` and its variants (including `.env.example`), `id_ed25519`, `*.key`, `*.pem`, `credentials.json`, and `wallet.dat`. It also blocks files in credential directories such as `.ssh`, `.aws`, `.kube`, and `keystore`. This check uses names only. It cannot detect secrets in renamed files or inspect archive contents.
+- `gnfd_download_object` requires an existing directory for `targetPath` and never overwrites a file. It uses only the final filename of a remote object key and rejects unsafe names. For example, `reports/june.csv` becomes `june.csv` in the specified directory. Omitting `targetPath` saves it as `tmp-june.csv` in the download root.
 
 ### DappBay tools
 
@@ -325,6 +342,10 @@ Set `DAPPBAY_API_BASE` to point the tools at another DappBay API (defaults to `h
 ## Supported Networks
 
 Supports BSC, opBNB, Greenfield, Ethereum, and other major EVM-compatible networks. For more details, see [`src/evm/chains.ts`](src/evm/chains.ts).
+
+For EVM tools, pass `network` as a supported name or a decimal chain ID string. For example, `"bsc"` and `"56"` both select BSC, while `"bsc-testnet"` and `"97"` select its testnet. An unsupported value returns an error. Write operations require an explicit network.
+
+Transfers and approvals accept lowercase or EIP-55 checksummed addresses and ENS names. The server checks the format before creating a preview or executing a write. It resolves ENS names at execution time on the selected network. For `write_contract`, provide a literal contract address.
 
 **ERC-8004 agent registration** is available on chains where the official registry is deployed: BSC (56), BSC Testnet (97), Ethereum (1), Sepolia (11155111), Base (8453), Base Sepolia (84532), Polygon (137), Polygon Amoy (80002), Arbitrum (42161), Arbitrum Sepolia (421614). Private key is used only to sign the registration or update transaction and is not stored or logged.
 
