@@ -116,13 +116,11 @@ it("confirm_transfer rejects a consumed token after a lost response", async () =
       },
       network: "bsc-testnet"
     }).token
-  const confirm = async (confirmToken: string) => {
-    const result = await client.callTool({
+  const confirm = (confirmToken: string) =>
+    client.callTool({
       name: "confirm_transfer",
       arguments: { confirmToken, privateKey: "mock" }
     })
-    return responseText(result)
-  }
 
   try {
     registerConfirmTools(server)
@@ -131,8 +129,8 @@ it("confirm_transfer rejects a consumed token after a lost response", async () =
 
     const token = preview()
     // Drop the successful reply before the caller can record the hash.
-    const lostReply = confirm(token).then((text) => {
-      expect(JSON.parse(text)).toMatchObject({
+    const lostReply = confirm(token).then((result) => {
+      expect(JSON.parse(responseText(result))).toMatchObject({
         success: true,
         txHash: "0x1234"
       })
@@ -141,14 +139,17 @@ it("confirm_transfer rejects a consumed token after a lost response", async () =
     await expect(lostReply).rejects.toThrow("Response lost")
     expect(send).toHaveBeenCalledTimes(1)
 
-    expect(await confirm(token)).toContain(
+    const replay = await confirm(token)
+    expect(replay.isError).toBe(true)
+    expect(responseText(replay)).toContain(
       "Invalid or expired confirmation token"
     )
     expect(send).toHaveBeenCalledTimes(1)
 
     const freshToken = preview()
     expect(freshToken).not.toBe(token)
-    expect(JSON.parse(await confirm(freshToken)).success).toBe(true)
+    const fresh = await confirm(freshToken)
+    expect(JSON.parse(responseText(fresh)).success).toBe(true)
     expect(send).toHaveBeenCalledTimes(2)
   } finally {
     send.mockRestore()
