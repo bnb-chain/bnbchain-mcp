@@ -1,4 +1,4 @@
-import * as util from "node:util"
+import { errorCode, redactDiagnostic } from "./diagnostics"
 
 enum LogLevel {
   DEBUG = 0,
@@ -28,11 +28,8 @@ function formatMessage(
   meta?: unknown
 ): string {
   const timestamp = new Date().toISOString()
-  const metaStr =
-    meta !== undefined
-      ? ` ${util.inspect(meta, { depth: 5, colors: true })}`
-      : ""
-  return `[${timestamp}] ${level}: ${message}${metaStr}`
+  const detail = typeof meta === "string" ? ` ${meta}` : errorCode(meta)
+  return `[${timestamp}] ${level}: ${redactDiagnostic(message + detail)}`
 }
 
 const Logger = {

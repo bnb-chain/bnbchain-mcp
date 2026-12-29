@@ -2,8 +2,19 @@ import type { BaseAccount } from "@bnb-chain/greenfield-cosmos-types/cosmos/auth
 import type { TxResponse } from "@bnb-chain/greenfield-js-sdk"
 import type { Hex } from "viem"
 
+import { errorCode, redactDiagnostic } from "@/utils/diagnostics"
 import Logger from "@/utils/logger"
 import { type ApiResponse, response } from "../util"
+import { FilePolicyError } from "./local-files"
+
+// FilePolicyError messages are authored locally and exclude filesystem paths.
+// SDK exceptions and responses may contain credentials in arbitrary fields.
+export function serviceFailure(message: string, error: unknown) {
+  const detail =
+    error instanceof FilePolicyError ? `: ${error.message}` : errorCode(error)
+  Logger.error(message + detail)
+  return response.fail<never>(message + detail)
+}
 
 /**
  * Execute a transaction with proper error handling
@@ -44,12 +55,18 @@ export const executeTransaction = async <T = void>(
         txHash: txRes.transactionHash
       } as T)
     }
-    Logger.error(`${operationName} failed: ${JSON.stringify(txRes)}`)
-    return response.fail(
-      `${operationName} failed: code=${txRes.code}, hash=${txRes.transactionHash}`
-    ) as ApiResponse<T>
+    const hash = txRes.transactionHash
+    const reference =
+      typeof hash === "string" && /^(?:0x)?[a-f0-9]{64}$/i.test(hash)
+        ? `, hash=${hash}`
+        : ""
+    const message = redactDiagnostic(
+      `${operationName} failed:${errorCode(txRes)}${reference}`,
+      privateKey
+    )
+    Logger.error(message)
+    return response.fail<T>(message)
   } catch (error) {
-    Logger.error(`${operationName} failed: ${error}`)
-    return response.fail(`${operationName} failed: ${error}`) as ApiResponse<T>
+    return serviceFailure(`${operationName} failed`, error)
   }
 }

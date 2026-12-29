@@ -207,7 +207,7 @@ export function registerContractTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute the contract write."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "writing to contract")
+        return mcpToolRes.error(error, "writing to contract", privateKey)
       }
     }
   )

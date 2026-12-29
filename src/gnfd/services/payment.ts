@@ -7,7 +7,7 @@ import { selectSp } from "@/gnfd/services/sp"
 import { type ApiResponse, response } from "../util"
 import { getAccount } from "./account"
 import { getClient } from "./client"
-import { executeTransaction } from "./common"
+import { executeTransaction, serviceFailure } from "./common"
 
 type StoreFeeConfig = {
   readPrice: string
@@ -45,9 +45,7 @@ export const createPaymentAccount = async (
 
     return tx
   } catch (error: unknown) {
-    return response.fail(
-      `Failed to create payment account: ${error instanceof Error ? error.message : String(error)}`
-    )
+    return serviceFailure("Failed to create payment account", error)
   }
 }
 
@@ -90,9 +88,7 @@ export const depositToPaymentAccount = async (
 
     return tx
   } catch (error: unknown) {
-    return response.fail(
-      `Failed to deposit funds: ${error instanceof Error ? error.message : String(error)}`
-    )
+    return serviceFailure("Failed to deposit funds", error)
   }
 }
 
@@ -135,9 +131,7 @@ export const withdrawFromPaymentAccount = async (
 
     return tx
   } catch (error: unknown) {
-    return response.fail(
-      `Failed to withdraw funds: ${error instanceof Error ? error.message : String(error)}`
-    )
+    return serviceFailure("Failed to withdraw funds", error)
   }
 }
 
@@ -176,9 +170,7 @@ export const disableRefundForPaymentAccount = async (
 
     return tx
   } catch (error: unknown) {
-    return response.fail(
-      `Failed to disable refund: ${error instanceof Error ? error.message : String(error)}`
-    )
+    return serviceFailure("Failed to disable refund", error)
   }
 }
 
@@ -218,9 +210,7 @@ export const getPaymentAccountInfo = async (
     }
     return response.success(formattedStreamRecord)
   } catch (error: unknown) {
-    return response.fail(
-      `Failed to get payment account info: ${error instanceof Error ? error.message : String(error)}`
-    )
+    return serviceFailure("Failed to get payment account info", error)
   }
 }
 
@@ -349,8 +339,9 @@ export const getPaymentAccountRelatedBuckets = async (
 
     return response.success(relatedBuckets)
   } catch (error: unknown) {
-    return response.fail(
-      `Failed to get payment account related buckets: ${error instanceof Error ? error.message : String(error)}`
+    return serviceFailure(
+      "Failed to get payment account related buckets",
+      error
     )
   }
 }

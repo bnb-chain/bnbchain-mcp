@@ -3,10 +3,9 @@ import type { Hex } from "viem"
 import { z } from "zod"
 
 import * as services from "@/gnfd/services"
-import { mcpToolRes } from "@/utils/helper"
 import { accountParams } from "./account"
 import { bucketNameParam, networkParam, privateKeyParam } from "./common"
-import { gnfdToolResult } from "./result"
+import { gnfdToolError, gnfdToolResult } from "./result"
 
 export function registerStorageTools(server: McpServer) {
   // Create bucket
@@ -26,7 +25,7 @@ export function registerStorageTools(server: McpServer) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "creating bucket")
+        return gnfdToolError(error, "creating bucket")
       }
     }
   )
@@ -60,7 +59,7 @@ export function registerStorageTools(server: McpServer) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "creating file")
+        return gnfdToolError(error, "creating file")
       }
     }
   )
@@ -88,7 +87,7 @@ export function registerStorageTools(server: McpServer) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "creating folder")
+        return gnfdToolError(error, "creating folder")
       }
     }
   )
@@ -124,7 +123,7 @@ export function registerStorageReadTools(server: McpServer, useWallet = false) {
         const result = await services.listBuckets(network, options)
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "listing buckets")
+        return gnfdToolError(error, "listing buckets")
       }
     }
   )
@@ -160,7 +159,7 @@ export function registerStorageReadTools(server: McpServer, useWallet = false) {
         )
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "listing objects")
+        return gnfdToolError(error, "listing objects")
       }
     }
   )
@@ -178,7 +177,7 @@ export function registerStorageReadTools(server: McpServer, useWallet = false) {
         const result = await services.getBucketInfo(network, bucketName)
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "getting bucket info")
+        return gnfdToolError(error, "getting bucket info")
       }
     }
   )
@@ -200,7 +199,7 @@ export function registerStorageReadTools(server: McpServer, useWallet = false) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "getting object info")
+        return gnfdToolError(error, "getting object info")
       }
     }
   )
@@ -226,7 +225,7 @@ function registerSignedStorageTools(server: McpServer) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "deleting object")
+        return gnfdToolError(error, "deleting object")
       }
     }
   )
@@ -248,7 +247,7 @@ function registerSignedStorageTools(server: McpServer) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "deleting bucket")
+        return gnfdToolError(error, "deleting bucket")
       }
     }
   )
@@ -271,7 +270,7 @@ function registerSignedStorageTools(server: McpServer) {
         )
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "getting bucket full info")
+        return gnfdToolError(error, "getting bucket full info")
       }
     }
   )
@@ -303,7 +302,7 @@ function registerSignedStorageTools(server: McpServer) {
         })
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "downloading object")
+        return gnfdToolError(error, "downloading object")
       }
     }
   )

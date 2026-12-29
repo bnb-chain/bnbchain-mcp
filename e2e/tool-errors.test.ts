@@ -3,6 +3,8 @@ import "reflect-metadata"
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test"
 import { registerConfirmTools } from "@/confirm/tools"
 import { registerWalletTools } from "@/evm/modules/wallet/tools"
+import * as evm from "@/evm/services/clients"
+import * as accounts from "@/gnfd/services/account"
 import * as buckets from "@/gnfd/services/bucket"
 import * as objects from "@/gnfd/services/object"
 import * as payments from "@/gnfd/services/payment"
@@ -58,6 +60,32 @@ describe("MCP tool execution errors", () => {
     } finally {
       upload.mockRestore()
       download.mockRestore()
+    }
+  })
+
+  it("keeps caller keys and SDK details out of tool errors", async () => {
+    const key = "caller-key-fixture"
+    const derive = spyOn(evm, "getAddressFromPrivateKey").mockImplementation(
+      () => {
+        throw new Error(`Invalid input 0x${key}`)
+      }
+    )
+    const query = spyOn(accounts, "getPaymentAccounts").mockRejectedValue(
+      new Error("opaque-sdk-fixture")
+    )
+    try {
+      const wallet = await call("get_address_from_private_key", {
+        privateKey: key
+      })
+      expect(wallet.isError).toBe(true)
+      expect(JSON.stringify(wallet)).not.toContain(key)
+      expect(JSON.stringify(wallet)).toContain("[REDACTED]")
+      const payment = await call("gnfd_get_payment_accounts")
+      expect(payment.isError).toBe(true)
+      expect(JSON.stringify(payment)).not.toContain("opaque-sdk-fixture")
+    } finally {
+      derive.mockRestore()
+      query.mockRestore()
     }
   })
 

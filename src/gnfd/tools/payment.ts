@@ -11,7 +11,7 @@ import {
 } from "@/utils/transferConfirmation.js"
 import { accountParams } from "./account"
 import { networkParam, positiveAmountParam, privateKeyParam } from "./common"
-import { gnfdToolResult } from "./result"
+import { gnfdToolError, gnfdToolResult } from "./result"
 
 export function registerPaymentReadTools(server: McpServer, useWallet = false) {
   // get payment account
@@ -27,7 +27,7 @@ export function registerPaymentReadTools(server: McpServer, useWallet = false) {
         const result = await services.getPaymentAccounts(network, owner)
         return mcpToolRes.success(result)
       } catch (error) {
-        return mcpToolRes.error(error, "getting payment account")
+        return gnfdToolError(error, "getting payment account")
       }
     }
   )
@@ -50,7 +50,7 @@ export function registerPaymentReadTools(server: McpServer, useWallet = false) {
         )
         return gnfdToolResult(result)
       } catch (error) {
-        return mcpToolRes.error(error, "getting payment account info")
+        return gnfdToolError(error, "getting payment account info")
       }
     }
   )
@@ -91,7 +91,7 @@ export function registerPaymentTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "creating payment account")
+        return gnfdToolError(error, "creating payment account")
       }
     }
   )
@@ -131,7 +131,7 @@ export function registerPaymentTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "depositing to payment account")
+        return gnfdToolError(error, "depositing to payment account")
       }
     }
   )
@@ -171,7 +171,7 @@ export function registerPaymentTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "withdrawing from payment account")
+        return gnfdToolError(error, "withdrawing from payment account")
       }
     }
   )

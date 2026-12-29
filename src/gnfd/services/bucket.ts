@@ -10,7 +10,7 @@ import Logger from "@/utils/logger"
 import { type ApiResponse, response } from "../util"
 import { getAccount } from "./account"
 import { getClient } from "./client"
-import { executeTransaction } from "./common"
+import { executeTransaction, serviceFailure } from "./common"
 import { selectSp } from "./sp"
 
 // Define bucket response type
@@ -27,8 +27,7 @@ export const getBucketInfo = async (
     const res = await client.bucket.headBucket(bucketName)
     return response.success(res.bucketInfo as unknown as BucketInfo)
   } catch (error) {
-    Logger.error(`Get bucket info operation failed: ${error}`)
-    return response.fail(`Get bucket info operation failed: ${error}`)
+    return serviceFailure("Get bucket info operation failed", error)
   }
 }
 
@@ -86,8 +85,7 @@ export const getBucketFullInfo = async (
     }
     return response.fail("Get bucket full info operation failed")
   } catch (error) {
-    Logger.error(`Get bucket full info operation failed: ${error}`)
-    return response.fail(`Get bucket full info operation failed: ${error}`)
+    return serviceFailure("Get bucket full info operation failed", error)
   }
 }
 
@@ -104,12 +102,11 @@ export const createBucket = async (
     bucketName?: string
   }
 ): Promise<ApiResponse<BucketData>> => {
-  const client = getClient(network)
-  const account = await getAccount(network, privateKey)
-
-  const _bucketName = bucketName || "created-by-bnbchain-mcp"
-
   try {
+    const client = getClient(network)
+    const account = await getAccount(network, privateKey)
+    const _bucketName = bucketName || "created-by-bnbchain-mcp"
+
     // Try to check if the bucket already exists
     try {
       await client.bucket.headBucket(_bucketName)
@@ -145,7 +142,7 @@ export const createBucket = async (
     }
     return tx
   } catch (error) {
-    return response.fail(`Create bucket failed: ${error}`)
+    return serviceFailure("Create bucket failed", error)
   }
 }
 
@@ -191,8 +188,7 @@ export const deleteBucket = async (
     // Simply return the transaction result
     return txResult
   } catch (error) {
-    Logger.error(`Delete bucket operation failed: ${error}`)
-    return response.fail(`Delete bucket operation failed: ${error}`)
+    return serviceFailure("Delete bucket operation failed", error)
   }
 }
 
@@ -243,9 +239,7 @@ export const listBuckets = async (
     })
 
     if (bucketListResponse.code !== 0) {
-      return response.fail(
-        `Failed to list buckets: ${JSON.stringify(bucketListResponse)}`
-      )
+      return serviceFailure("Failed to list buckets", bucketListResponse)
     }
     const all = (bucketListResponse.body || []).map((it) => ({
       bucketName: it.BucketInfo.BucketName,
@@ -259,7 +253,6 @@ export const listBuckets = async (
 
     return response.success({ buckets, totalCount, hasMore })
   } catch (error) {
-    Logger.error(`List buckets operation failed: ${error}`)
-    return response.fail(`List buckets operation failed: ${error}`)
+    return serviceFailure("List buckets operation failed", error)
   }
 }
