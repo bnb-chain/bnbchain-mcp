@@ -336,20 +336,40 @@ export const listObjects = async (
     }
 
     const sp = await selectSp(network)
-    const objectsRes = await client.object.listObjects({
-      bucketName,
-      endpoint: sp.endpoint
-    })
-    if (objectsRes.code !== 0) {
-      return serviceFailure("Failed to list objects", objectsRes)
+    const all: Array<{ objectName: string; createAt: number }> = []
+    let continuationToken: string | undefined
+
+    while (true) {
+      const query = new URLSearchParams({ "max-keys": "1000" })
+      if (continuationToken) {
+        query.set("continuation-token", continuationToken)
+      }
+
+      const objectsRes = await client.object.listObjects({
+        bucketName,
+        endpoint: sp.endpoint,
+        query
+      })
+      if (objectsRes.code !== 0) {
+        return serviceFailure("Failed to list objects", objectsRes)
+      }
+
+      const page = objectsRes.body?.GfSpListObjectsByBucketNameResponse
+      const res = page?.Objects || []
+      for (const it of res) {
+        all.push({
+          objectName: it.ObjectInfo.ObjectName,
+          createAt: it.ObjectInfo.CreateAt
+        })
+      }
+
+      const nextToken = page?.NextContinuationToken
+      if (!page?.IsTruncated || !nextToken || nextToken === continuationToken) {
+        break
+      }
+      continuationToken = nextToken
     }
 
-    const res =
-      objectsRes.body?.GfSpListObjectsByBucketNameResponse?.Objects || []
-    const all = res.map((it) => ({
-      objectName: it.ObjectInfo.ObjectName,
-      createAt: it.ObjectInfo.CreateAt
-    }))
     const capped = Math.min(Math.max(1, limit), MAX_LIST_LIMIT)
     const start = Math.max(0, offset)
     const objects = all.slice(start, start + capped)
