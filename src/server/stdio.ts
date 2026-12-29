@@ -4,9 +4,11 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 
 import Logger from "@/utils/logger"
 import { startServer } from "./base"
+import { createToolRateLimit, limitToolCalls } from "./tool-rate-limit"
 
 // Start the server
 export const startStdioServer = async () => {
+  const reserve = createToolRateLimit(process.env)
   try {
     const server = startServer("full")
     const transport = new StdioServerTransport()
@@ -20,7 +22,7 @@ export const startStdioServer = async () => {
       Logger.error("Stdio server error:", error)
     }
 
-    await server.connect(transport)
+    await server.connect(limitToolCalls(transport, reserve))
     return server
   } catch (error) {
     Logger.error("Error starting BNBChain MCP Stdio server:", error)

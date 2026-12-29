@@ -7,9 +7,12 @@ import express from "express"
 import Logger from "@/utils/logger"
 import { startServer } from "./base"
 import { sseAccess, sseConfig } from "./sse-access"
+import { createToolRateLimit, limitToolCalls } from "./tool-rate-limit"
 
 export const startSSEServer = async (env: NodeJS.ProcessEnv = process.env) => {
   const config = sseConfig(env)
+  // All sessions on this listener share the same budget, including reconnects.
+  const reserve = createToolRateLimit(env)
   const app = express()
   const transports = new Map<string, SSEServerTransport>()
   app.use(sseAccess(config))
@@ -22,7 +25,7 @@ export const startSSEServer = async (env: NodeJS.ProcessEnv = process.env) => {
     res.once("close", () => transports.delete(transport.sessionId))
 
     try {
-      await server.connect(transport)
+      await server.connect(limitToolCalls(transport, reserve))
     } catch {
       Logger.error("Error opening SSE connection")
       transports.delete(transport.sessionId)

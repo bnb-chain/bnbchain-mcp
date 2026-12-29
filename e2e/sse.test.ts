@@ -141,6 +141,23 @@ describe("SSE access", () => {
     ).toHaveProperty("content")
   })
 
+  it("shares the tool limit across concurrent sessions and reconnects", async () => {
+    const url = await listen({ BNBCHAIN_MCP_TOOL_CALLS_PER_MINUTE: "1" })
+    const first = await connect(url)
+    const second = await connect(url)
+    const call = (client: Client) =>
+      client.callTool({ name: "get_supported_networks", arguments: {} })
+    const results = await Promise.all([call(first), call(second)])
+    expect(results.filter((result) => result.isError)).toHaveLength(1)
+    await first.close()
+    const third = await connect(url)
+    expect((await third.listTools()).tools.length).toBeGreaterThan(0)
+    expect(await call(third)).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("Tool call rate limit") }]
+    })
+  })
+
   it("does not enable signing just because the client authenticated", async () => {
     const client = await connect(await listen(withToken), auth)
     const { tools } = await client.listTools()

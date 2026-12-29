@@ -41,11 +41,17 @@ Start the server with `npx -y @bnb-chain/mcp@latest --sse`. The default endpoint
 - Binding to a non-loopback `HOST` requires a token. Use a private network and terminate TLS in front of the server for remote access. In Docker, set `HOST=0.0.0.0` inside the container, pass the token through the environment and publish the port only where needed, for example `-p 127.0.0.1:3001:3000`.
 - Set `BNBCHAIN_MCP_SSE_ALLOW_SIGNING=true` only for a trusted client. This requires a token even on loopback and enables the full tool set. **Anyone with that token can use the server wallet, skip previews, and invoke Greenfield file operations.** The token grants the same permissions to all connected clients. Prefer stdio for local signing.
 
+### Tool call rate limit
+
+Each stdio process or SSE listener accepts up to **120 tool calls in any rolling 60 seconds** by default. Set `BNBCHAIN_MCP_TOOL_CALLS_PER_MINUTE` to an integer from 1 to 1,000,000 to change the limit. All sessions on one SSE listener share the same budget, including reconnects. Separate processes have independent budgets.
+
+Calls can arrive in bursts. Each `tools/call` request counts, including failed calls, previews and confirmations. Initialization and tool discovery remain available. When the budget runs out, the server returns `isError: true` with a retry delay before running the tool. Rejected calls leave the budget and any pending confirmation token intact. The token's original expiry still applies.
+
 ## Transfer and payment confirmation
 
-Transfer and payment tools (e.g. `transfer_native_token`, `transfer_erc20`, `approve_token_spending`, `transfer_nft`, `transfer_erc1155`, `gnfd_deposit_to_payment`, `gnfd_withdraw_from_payment`, `gnfd_create_payment_account`) use a **preview-then-confirm** flow by default so that no funds move until the user explicitly confirms.
+Transfers, approvals, payments and `write_contract` use a **preview-then-confirm** flow by default. A local stdio client or an SSE client with signing enabled can use the configured wallet to call arbitrary contract functions, confirm its own previews or skip them. The server cannot verify human approval or enforce a spending cap. Require approval in a trusted client or wallet before authorizing sensitive operations.
 
-- **Default behavior:** Calling a transfer or payment tool returns a **preview** (recipient, amount, network, etc.) and a short-lived **confirmToken**. No transaction is sent. To execute, call the **`confirm_transfer`** tool with that `confirmToken` and your `privateKey`. The token expires after 5 minutes.
+- **Default behavior:** Calling a transfer or payment tool returns a **preview** (recipient, amount, network, etc.) and a short-lived **confirmToken**. No transaction is sent. To execute, call the **`confirm_transfer`** tool with that `confirmToken`. The server uses its configured `PRIVATE_KEY` unless the caller supplies one. The token expires after 5 minutes.
 - **Skipping confirmation (per call):** Pass **`skipConfirmation: true`** in the tool arguments when the caller has already confirmed or when running in an automated script. The tool will then execute immediately and return the transaction result.
 - **Skipping confirmation (server-wide):** Set the environment variable **`BNBCHAIN_MCP_SKIP_TRANSFER_CONFIRMATION=true`** so that all transfer/payment tools execute immediately without returning a preview. Use this for headless or scripted environments where you do not need a confirmation step.
 
@@ -53,7 +59,7 @@ Example flow with confirmation:
 
 1. Call `transfer_native_token` with `toAddress`, `amount`, `network` (and optionally `privateKey`). Do **not** set `skipConfirmation`.
 2. The server returns `{ preview: { toAddress, amount, network }, confirmToken: "...", message: "..." }`.
-3. Review the preview, then call `confirm_transfer` with `confirmToken` and `privateKey` to execute the transfer.
+3. Review the preview, then call `confirm_transfer` with `confirmToken` to execute the transfer using the configured wallet.
 
 ## Integration with Cursor
 
