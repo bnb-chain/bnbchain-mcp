@@ -55,7 +55,11 @@ export function registerTokenReadTools(server: McpServer, useWallet = false) {
 
         return mcpToolRes.success(result)
       } catch (error) {
-        return mcpToolRes.error(error, "fetching native token balance")
+        return mcpToolRes.error(
+          error,
+          "fetching native token balance",
+          privateKey
+        )
       }
     }
   )
@@ -80,7 +84,11 @@ export function registerTokenReadTools(server: McpServer, useWallet = false) {
 
         return mcpToolRes.success(res)
       } catch (error) {
-        return mcpToolRes.error(error, "fetching ERC20 token balance")
+        return mcpToolRes.error(
+          error,
+          "fetching ERC20 token balance",
+          privateKey
+        )
       }
     }
   )
@@ -109,7 +117,7 @@ export function registerTokenTools(server: McpServer) {
 
         return mcpToolRes.success(result)
       } catch (error) {
-        return mcpToolRes.error(error, "creating ERC20 token")
+        return mcpToolRes.error(error, "creating ERC20 token", privateKey)
       }
     }
   )

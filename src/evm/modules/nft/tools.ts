@@ -145,7 +145,7 @@ export function registerNftTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute the transfer."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "transferring NFT")
+        return mcpToolRes.error(error, "transferring NFT", privateKey)
       }
     }
   )
@@ -218,7 +218,11 @@ export function registerNftTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute the transfer."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "transferring ERC1155 tokens")
+        return mcpToolRes.error(
+          error,
+          "transferring ERC1155 tokens",
+          privateKey
+        )
       }
     }
   )

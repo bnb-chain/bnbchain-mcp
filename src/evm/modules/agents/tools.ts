@@ -35,7 +35,7 @@ export function registerAgentsTools(server: McpServer) {
           network
         })
       } catch (error) {
-        return mcpToolRes.error(error, "registering ERC-8004 agent")
+        return mcpToolRes.error(error, "registering ERC-8004 agent", privateKey)
       }
     }
   )
@@ -71,7 +71,7 @@ export function registerAgentsTools(server: McpServer) {
           network
         })
       } catch (error) {
-        return mcpToolRes.error(error, "setting ERC-8004 agent URI")
+        return mcpToolRes.error(error, "setting ERC-8004 agent URI", privateKey)
       }
     }
   )

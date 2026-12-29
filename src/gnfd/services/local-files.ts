@@ -14,7 +14,7 @@ const MAX_UPLOAD_BYTES = 1024 ** 3
 type Root = "GNFD_UPLOAD_ROOT" | "GNFD_DOWNLOAD_ROOT"
 
 // Filesystem exceptions include server paths. Only expose policy errors to MCP.
-class FilePolicyError extends Error {}
+export class FilePolicyError extends Error {}
 
 // Credential directories can contain secrets under arbitrary filenames.
 const sensitiveDirectories = new Set([

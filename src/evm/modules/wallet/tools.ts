@@ -36,7 +36,11 @@ export function registerWalletTools(server: McpServer) {
           address
         })
       } catch (error) {
-        return mcpToolRes.error(error, "deriving address from private key")
+        return mcpToolRes.error(
+          error,
+          "deriving address from private key",
+          privateKey
+        )
       }
     }
   )
@@ -86,7 +90,7 @@ export function registerWalletTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute the transfer."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "transferring native token")
+        return mcpToolRes.error(error, "transferring native token", privateKey)
       }
     }
   )
@@ -151,7 +155,7 @@ export function registerWalletTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute the approval."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "approving token spending")
+        return mcpToolRes.error(error, "approving token spending", privateKey)
       }
     }
   )
@@ -214,7 +218,7 @@ export function registerWalletTools(server: McpServer) {
             "Call confirm_transfer with this confirmToken and your privateKey to execute the transfer."
         })
       } catch (error) {
-        return mcpToolRes.error(error, "transferring tokens")
+        return mcpToolRes.error(error, "transferring tokens", privateKey)
       }
     }
   )

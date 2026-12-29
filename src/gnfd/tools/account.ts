@@ -5,6 +5,7 @@ import { z } from "zod"
 import * as services from "@/gnfd/services"
 import { mcpToolRes } from "@/utils/helper"
 import { networkParam, privateKeyParam } from "./common"
+import { gnfdToolError } from "./result"
 
 // Keep the wallet schema out of keyless queries, including its environment fallback.
 export function accountParams(useWallet: boolean) {
@@ -32,7 +33,7 @@ export function registerAccountReadTools(server: McpServer, useWallet = false) {
         const balance = await services.getAccountBalance(network, owner)
         return mcpToolRes.success(balance)
       } catch (error) {
-        return mcpToolRes.error(error, "fetching account balance")
+        return gnfdToolError(error, "fetching account balance")
       }
     }
   )
@@ -49,7 +50,7 @@ export function registerAccountReadTools(server: McpServer, useWallet = false) {
         const sps = await services.getAllSps(network)
         return mcpToolRes.success(sps)
       } catch (error) {
-        return mcpToolRes.error(error, "fetching storage providers")
+        return gnfdToolError(error, "fetching storage providers")
       }
     }
   )

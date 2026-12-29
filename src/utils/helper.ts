@@ -1,3 +1,5 @@
+import { redactDiagnostic } from "./diagnostics"
+
 /**
  * Custom replacer function for JSON.stringify that handles BigInt
  * @param _key The current key being processed
@@ -37,21 +39,25 @@ export const safeStringify = (value: unknown, space?: number): string =>
 export const safeParse = (text: string): unknown => {
   try {
     return JSON.parse(text)
-  } catch (error) {
-    console.error("Error in safeParse:", error)
+  } catch {
     return null
   }
 }
 
 export const mcpToolRes = {
   // Unified error handling
-  error: (error: unknown, operation: string) => {
+  error: (error: unknown, operation: string, privateKey?: string) => {
+    const detail = error instanceof Error ? error.message : error
+    const message =
+      typeof detail === "string"
+        ? redactDiagnostic(detail, privateKey)
+        : "Operation failed"
     return {
       isError: true,
       content: [
         {
           type: "text" as const,
-          text: `Error ${operation}: ${error instanceof Error ? error.message : String(error)}`
+          text: `Error ${redactDiagnostic(operation, privateKey)}: ${message}`
         }
       ]
     }

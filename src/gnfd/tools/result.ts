@@ -1,9 +1,21 @@
+import { errorCode, redactDiagnostic } from "@/utils/diagnostics"
 import { mcpToolRes } from "@/utils/helper"
 import type { ApiResponse } from "../util"
 
-// Greenfield services also report failures as data. Keep the original JSON
-// for existing clients and expose the failure to MCP clients at the top level.
+// SDK exceptions may carry request details even in their message.
+export function gnfdToolError(error: unknown, operation: string) {
+  return mcpToolRes.error(
+    `Greenfield request failed${errorCode(error)}`,
+    operation
+  )
+}
+
+// Preserve the status/message envelope without forwarding arbitrary failure data.
 export function gnfdToolResult(response: ApiResponse) {
-  const result = mcpToolRes.success(response)
-  return response.status === "error" ? { ...result, isError: true } : result
+  if (response.status !== "error") return mcpToolRes.success(response)
+  const result = mcpToolRes.success({
+    status: response.status,
+    message: response.message && redactDiagnostic(response.message)
+  })
+  return { ...result, isError: true }
 }

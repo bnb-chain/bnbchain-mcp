@@ -12,7 +12,7 @@ import { type ApiResponse, getMimeType, response } from "../util"
 import { getAccount } from "./account"
 import { createBucket } from "./bucket"
 import { getClient } from "./client"
-import { executeTransaction } from "./common"
+import { executeTransaction, serviceFailure } from "./common"
 import { prepareDownload, readUpload } from "./local-files"
 import { selectSp } from "./sp"
 
@@ -111,18 +111,15 @@ export const createFile = async (
       }
     )
 
-    Logger.debug(`Upload result: ${JSON.stringify(uploadRes)}`)
-
     if (uploadRes.code === 0) {
       return response.success({
         bucketName: _bucketName,
         objectName
       })
     }
-    return response.fail(`Create file failed: ${JSON.stringify(uploadRes)}`)
+    return serviceFailure("Create file failed", uploadRes)
   } catch (error) {
-    Logger.error(`Create file operation failed: ${error}`)
-    return response.fail(`Create file operation failed: ${error}`)
+    return serviceFailure("Create file operation failed", error)
   }
 }
 
@@ -194,8 +191,7 @@ export const createFolder = async (
     // If transaction failed, return the error
     return response.fail(txResult.message || "Unknown create folder error")
   } catch (error) {
-    Logger.error(`Create folder operation failed: ${error}`)
-    return response.fail(`Create folder operation failed: ${error}`)
+    return serviceFailure("Create folder operation failed", error)
   }
 }
 
@@ -250,8 +246,7 @@ export const getObjectInfo = async (
     const sanitized = sanitizeObjectInfo(res.objectInfo ?? {})
     return response.success(sanitized)
   } catch (error) {
-    Logger.error(`Get object info operation failed: ${error}`)
-    return response.fail(`Get object info operation failed: ${error}`)
+    return serviceFailure("Get object info operation failed", error)
   }
 }
 
@@ -304,8 +299,7 @@ export const deleteObject = async (
     // Simply return the transaction result
     return txResult
   } catch (error) {
-    Logger.error(`Delete object operation failed: ${error}`)
-    return response.fail(`Delete object operation failed: ${error}`)
+    return serviceFailure("Delete object operation failed", error)
   }
 }
 
@@ -347,9 +341,7 @@ export const listObjects = async (
       endpoint: sp.endpoint
     })
     if (objectsRes.code !== 0) {
-      return response.fail(
-        `Failed to list objects: ${JSON.stringify(objectsRes)}`
-      )
+      return serviceFailure("Failed to list objects", objectsRes)
     }
 
     const res =
@@ -366,8 +358,7 @@ export const listObjects = async (
 
     return response.success({ objects, totalCount, hasMore })
   } catch (error) {
-    Logger.error(`List objects operation failed: ${error}`)
-    return response.fail(`List objects operation failed: ${error}`)
+    return serviceFailure("List objects operation failed", error)
   }
 }
 
@@ -399,7 +390,7 @@ export const downloadObject = async (
       }
     )
     if (res.code !== 0) {
-      return response.fail(`Failed to download object: ${JSON.stringify(res)}`)
+      return serviceFailure("Failed to download object", res)
     }
     // blob to file
     const file = res.body as unknown as Blob
@@ -409,7 +400,6 @@ export const downloadObject = async (
     const buffer = await file.arrayBuffer()
     return response.success({ file: save(Buffer.from(buffer)) })
   } catch (error) {
-    Logger.error(`Download object operation failed: ${error}`)
-    return response.fail(`Download object operation failed: ${error}`)
+    return serviceFailure("Download object operation failed", error)
   }
 }

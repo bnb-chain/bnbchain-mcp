@@ -236,7 +236,7 @@ export function registerConfirmTools(server: McpServer) {
             )
         }
       } catch (error) {
-        return mcpToolRes.error(error, "confirming transfer")
+        return mcpToolRes.error(error, "confirming transfer", privateKey)
       }
     }
   )
